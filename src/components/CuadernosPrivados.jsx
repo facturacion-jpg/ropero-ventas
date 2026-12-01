@@ -323,7 +323,7 @@ export default function CuadernosPrivados({
               Descartar
             </button>
           )}
-          <button type="button" className="action-btn primary" disabled={ocupado || guardando || (!sucio && !error)} onClick={() => ejecutarGuardado()}>
+          <button type="button" className="action-btn primary" disabled={ocupado || guardando} onClick={() => ejecutarGuardado()}>
             <Save size={16} /> Guardar
           </button>
         </div>
