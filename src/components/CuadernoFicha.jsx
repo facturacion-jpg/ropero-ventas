@@ -129,6 +129,10 @@ export function esFichaValida(cuaderno, valor) {
 export function normalizarFicha(cuaderno, valor, paraGuardar = false) {
   const base = crearFichaVacia(cuaderno);
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return base;
+  // Preservar campos extra (ej. notasLibres)
+  for (const k of Object.keys(valor)) {
+    if (base[k] === undefined && typeof valor[k] === "string") base[k] = valor[k];
+  }
   for (const item of camposDeEsquema(cuaderno)) {
     if (item.tipo === "booleano") {
       base[item.campo] = Boolean(valor[item.campo]);

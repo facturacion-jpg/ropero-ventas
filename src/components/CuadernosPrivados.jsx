@@ -105,6 +105,7 @@ export default function CuadernosPrivados({
   const [guardado, setGuardado] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
+  const [notasLibres, setNotasLibres] = useState("");
   const vigente = useRef(0);
   const ultimoContenidoRef = useRef(null);
   const ultimoDraftRef = useRef(draft);
@@ -145,6 +146,7 @@ export default function CuadernosPrivados({
       try {
         while (vigente.current === turno) {
           const objetivo = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
+           objetivo.notasLibres = notasLibres;
           const guardadoActual = normalizarFicha(cuaderno, ultimoContenidoRef.current, true);
           if (JSON.stringify(objetivo) === JSON.stringify(guardadoActual)) break;
           await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: objetivo });
@@ -199,6 +201,7 @@ export default function CuadernosPrivados({
     setGuardado(false);
     setError("");
     setPin("");
+    setNotasLibres("");
     setOcupado(false);
     if (!autorizado || cargandoSesion) return () => { vigente.current++; };
     setOcupado(true);
@@ -213,6 +216,7 @@ export default function CuadernosPrivados({
         ultimoDraftRef.current = normalizada;
         setContenido(normalizada);
         setDraft(normalizada);
+        setNotasLibres(typeof normalizada.notasLibres === "string" ? normalizada.notasLibres : "");
       })
       .catch((fallo) => {
         if (vigente.current !== turno) return;
@@ -223,19 +227,7 @@ export default function CuadernosPrivados({
     return () => { vigente.current++; };
   }, [cuaderno, clave, autorizado, cargandoSesion, revision]);
 
-  useEffect(() => {
-    if (!autorizado || contenido === null || !sucio) return;
-    temporizadorRef.current = window.setTimeout(() => {
-      temporizadorRef.current = null;
-      ejecutarGuardado();
-    }, 350);
-    return () => {
-      if (temporizadorRef.current) {
-        window.clearTimeout(temporizadorRef.current);
-        temporizadorRef.current = null;
-      }
-    };
-  }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
+  // Sin autosave: solo se guarda al presionar el botón Guardar.
 
   const desbloquear = async (evento) => {
     evento.preventDefault();
@@ -269,6 +261,7 @@ export default function CuadernosPrivados({
     const base = normalizarFicha(cuaderno, contenido, true);
     ultimoDraftRef.current = base;
     setDraft(base);
+    setNotasLibres(typeof contenido?.notasLibres === "string" ? contenido.notasLibres : "");
     setError("");
   };
 
@@ -307,6 +300,18 @@ export default function CuadernosPrivados({
           </div>
         </div>
       </div>
+      {autorizado && contenido && (
+        <div style={{ padding: "0.5rem 1rem" }}>
+          <label style={{ fontWeight: 600 }}>Notas libres:</label>
+          <textarea
+            value={notasLibres}
+            onChange={(e) => setNotasLibres(e.target.value)}
+            rows={4}
+            style={{ width: "100%", marginTop: "0.25rem" }}
+            placeholder="Escribe lo que quieras…"
+          />
+        </div>
+      )}
       {autorizado && contenido && <div className="notebook-controls private-controls">
         <span className="autosave-status" role="status">
           {guardando
