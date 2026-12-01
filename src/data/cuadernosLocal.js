@@ -12,8 +12,10 @@ function clavePin(cuaderno) {
 
 export async function pedirCuadernosLocal(body) {
   const { action, cuaderno, prenda, pin, ficha } = body || {};
+  const a = String(action || "").toLowerCase().trim();
+  console.log("[cuadernosLocal] action:", a, body);
 
-  if (action === "unlock") {
+  if (a === "unlock") {
     const guardado = localStorage.getItem(clavePin(cuaderno));
     if (!guardado) {
       if (!/^\d{4,12}$/.test(String(pin || ""))) {
@@ -32,7 +34,7 @@ export async function pedirCuadernosLocal(body) {
     return { ok: true, autorizados: [cuaderno], master: true };
   }
 
-  if (action === "read") {
+  if (a === "read") {
     const raw = localStorage.getItem(clave(cuaderno, prenda));
     let ficha = null;
     if (raw) {
@@ -41,7 +43,7 @@ export async function pedirCuadernosLocal(body) {
     return { ok: true, ficha: ficha || crearFichaVacia(cuaderno) };
   }
 
-  if (action === "save") {
+  if (a === "save") {
     localStorage.setItem(clave(cuaderno, prenda), JSON.stringify(ficha));
     return { ok: true };
   }
