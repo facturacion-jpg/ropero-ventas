@@ -1,0 +1,296 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Lock, Save } from "lucide-react";
+import CuadernoFicha, {
+  crearFichaVacia,
+  esFichaValida,
+  normalizarFicha,
+} from "./CuadernoFicha.jsx";
+
+export const CUADERNOS = [
+  ["compras", "Compras"],
+  ["integracion", "Integración"],
+  ["gerencia", "Gerencia"],
+  ["diseno-gus", "Diseño Gustavo"],
+  ["diseno-samara", "Diseño Samara"],
+  ["diseno-yeny", "Diseño Yeny"],
+  ["diseno-julitza", "Diseño Julitza"],
+  ["diseno-alex", "Diseño Alex"],
+  ["administradora", "Estefania (Administradora)"],
+];
+
+export function clavePrenda(prenda) {
+  return JSON.stringify([String(prenda?.referencia || "").trim().toLowerCase(), String(prenda?.prenda || "").trim().toLowerCase()]);
+}
+
+export async function pedirCuadernos(body, opciones = {}) {
+  let respuesta;
+  try {
+    respuesta = await fetch(new URL("api/cuadernos.php", document.baseURI), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+      ...opciones,
+    });
+  } catch {
+    throw new Error("No se pudo conectar con el servicio de cuadernos.");
+  }
+  let datos;
+  try {
+    datos = await respuesta.json();
+  } catch {
+    throw new Error("El servicio de cuadernos devolvió una respuesta inválida.");
+  }
+  if (!respuesta.ok || !datos || datos.ok !== true) {
+    const error = new Error(typeof datos?.error === "string" ? datos.error : "No se pudo completar la operación del cuaderno.");
+    error.status = respuesta.status;
+    throw error;
+  }
+  return datos;
+}
+
+export default function CuadernosPrivados({
+  cuaderno,
+  prenda,
+  autorizado,
+  cargandoSesion,
+  errorSesion,
+  actualizarSesion,
+  registrarBorrador,
+  registrarOcupado,
+  registrarFlush,
+}) {
+  const [pin, setPin] = useState("");
+  const [contenido, setContenido] = useState(null);
+  const [draft, setDraft] = useState(() => crearFichaVacia(cuaderno));
+  const [ocupado, setOcupado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const vigente = useRef(0);
+  const ultimoContenidoRef = useRef(null);
+  const ultimoDraftRef = useRef(draft);
+  const temporizadorRef = useRef(null);
+  const promesaGuardadoRef = useRef(null);
+  const nombre = CUADERNOS.find(([id]) => id === cuaderno)?.[1] || "Cuaderno";
+  const clave = clavePrenda(prenda);
+
+  ultimoDraftRef.current = draft;
+
+  const sucio = contenido !== null &&
+    JSON.stringify(normalizarFicha(cuaderno, draft, true)) !== JSON.stringify(normalizarFicha(cuaderno, contenido, true));
+
+  useLayoutEffect(() => {
+    registrarBorrador(sucio);
+    return () => registrarBorrador(false);
+  }, [sucio, registrarBorrador]);
+
+  useLayoutEffect(() => {
+    registrarOcupado(ocupado || guardando);
+    return () => registrarOcupado(false);
+  }, [ocupado, guardando, registrarOcupado]);
+
+  const ejecutarGuardado = useCallback(() => {
+    if (temporizadorRef.current) {
+      window.clearTimeout(temporizadorRef.current);
+      temporizadorRef.current = null;
+    }
+    if (promesaGuardadoRef.current) return promesaGuardadoRef.current;
+    if (ultimoContenidoRef.current === null) return Promise.resolve(true);
+
+    const turno = vigente.current;
+    const tarea = (async () => {
+      setGuardando(true);
+      setGuardado(false);
+      setError("");
+      let exito = true;
+      try {
+        while (vigente.current === turno) {
+          const objetivo = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
+          const guardadoActual = normalizarFicha(cuaderno, ultimoContenidoRef.current, true);
+          if (JSON.stringify(objetivo) === JSON.stringify(guardadoActual)) break;
+          await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: objetivo });
+          if (vigente.current !== turno) return false;
+          ultimoContenidoRef.current = objetivo;
+          setContenido(objetivo);
+        }
+      } catch (fallo) {
+        exito = false;
+        if (vigente.current === turno) {
+          if (fallo.status === 403) actualizarSesion({ autorizados: [], master: false });
+          else setError(fallo.message);
+        }
+      } finally {
+        promesaGuardadoRef.current = null;
+        if (vigente.current === turno) {
+          setGuardando(false);
+          if (exito) setGuardado(true);
+        }
+      }
+      return exito;
+    })();
+
+    promesaGuardadoRef.current = tarea;
+    return tarea;
+  }, [cuaderno, clave, actualizarSesion]);
+
+  useEffect(() => {
+    if (!registrarFlush) return;
+    const flush = async () => {
+      if (ocupado) return false;
+      if (ultimoContenidoRef.current === null) return true;
+      return ejecutarGuardado();
+    };
+    registrarFlush(flush);
+    return () => registrarFlush(null);
+  }, [registrarFlush, ejecutarGuardado, ocupado]);
+
+  useEffect(() => {
+    const turno = ++vigente.current;
+    if (temporizadorRef.current) {
+      window.clearTimeout(temporizadorRef.current);
+      temporizadorRef.current = null;
+    }
+    promesaGuardadoRef.current = null;
+    ultimoContenidoRef.current = null;
+    const vacia = crearFichaVacia(cuaderno);
+    ultimoDraftRef.current = vacia;
+    setContenido(null);
+    setDraft(vacia);
+    setGuardando(false);
+    setGuardado(false);
+    setError("");
+    setPin("");
+    setOcupado(false);
+    if (!autorizado || cargandoSesion) return () => { vigente.current++; };
+    setOcupado(true);
+    pedirCuadernos({ action: "read", cuaderno, prenda: clave })
+      .then((datos) => {
+        if (vigente.current !== turno) return;
+        if (!esFichaValida(cuaderno, datos.ficha)) {
+          throw new Error("El servicio devolvió una ficha inválida.");
+        }
+        const normalizada = normalizarFicha(cuaderno, datos.ficha, true);
+        ultimoContenidoRef.current = normalizada;
+        ultimoDraftRef.current = normalizada;
+        setContenido(normalizada);
+        setDraft(normalizada);
+      })
+      .catch((fallo) => {
+        if (vigente.current !== turno) return;
+        if (fallo.status === 403) actualizarSesion({ autorizados: [], master: false });
+        else setError(fallo.message);
+      })
+      .finally(() => { if (vigente.current === turno) setOcupado(false); });
+    return () => { vigente.current++; };
+  }, [cuaderno, clave, autorizado, cargandoSesion, revision]);
+
+  useEffect(() => {
+    if (!autorizado || contenido === null || !sucio) return;
+    temporizadorRef.current = window.setTimeout(() => {
+      temporizadorRef.current = null;
+      ejecutarGuardado();
+    }, 350);
+    return () => {
+      if (temporizadorRef.current) {
+        window.clearTimeout(temporizadorRef.current);
+        temporizadorRef.current = null;
+      }
+    };
+  }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
+
+  const desbloquear = async (evento) => {
+    evento.preventDefault();
+    if (!/^\d{4,12}$/.test(pin)) {
+      setError("El PIN debe contener entre 4 y 12 dígitos.");
+      return;
+    }
+    const turno = vigente.current;
+    registrarOcupado(true);
+    setOcupado(true);
+    setError("");
+    try {
+      const datos = await pedirCuadernos({ action: "unlock", cuaderno, pin });
+      if (vigente.current !== turno) return;
+      if (!Array.isArray(datos.autorizados) || typeof datos.master !== "boolean") throw new Error("La respuesta de autorización es inválida.");
+      actualizarSesion(datos);
+      setPin("");
+      if (!datos.master && !datos.autorizados.includes(cuaderno)) setError("El cuaderno no quedó autorizado.");
+    } catch (fallo) {
+      if (vigente.current === turno) setError(fallo.message);
+    } finally {
+      if (vigente.current === turno) setOcupado(false);
+    }
+  };
+
+  const descartar = () => {
+    if (temporizadorRef.current) {
+      window.clearTimeout(temporizadorRef.current);
+      temporizadorRef.current = null;
+    }
+    const base = normalizarFicha(cuaderno, contenido, true);
+    ultimoDraftRef.current = base;
+    setDraft(base);
+    setError("");
+  };
+
+  return (
+    <section aria-label={`Cuaderno ${nombre}`}>
+      <div className="notebook-book">
+        <div className="notebook-spine" aria-hidden="true" />
+        <div className="notebook-page">
+          <div className="page-head"><span>{nombre}</span><span>Privado</span></div>
+          <div className="page-lines">
+            {cargandoSesion ? <p className="page-empty" role="status">Consultando permisos…</p> : errorSesion ? (
+              <p className="private-error" role="alert">{errorSesion}</p>
+            ) : !autorizado ? (
+              <form className="private-unlock" onSubmit={desbloquear}>
+                <Lock size={22} aria-hidden="true" />
+                <p>Introduce el PIN</p>
+                <label htmlFor="cuaderno-pin">PIN (4 dijitos)</label>
+                <input id="cuaderno-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,12}" minLength={4} maxLength={12} required value={pin} onChange={(e) => setPin(e.target.value)} disabled={ocupado} />
+                <button className="action-btn primary" type="submit" disabled={ocupado}>{ocupado ? "Comprobando…" : "Desbloquear"}</button>
+              </form>
+            ) : ocupado && !contenido ? (
+              <p className="page-empty" role="status">Cargando ficha…</p>
+            ) : contenido ? (
+              <CuadernoFicha
+                cuaderno={cuaderno}
+                ficha={draft}
+                onChange={(nuevaFicha) => {
+                  setGuardado(false);
+                  ultimoDraftRef.current = nuevaFicha;
+                  setDraft(nuevaFicha);
+                }}
+                disabled={ocupado}
+              />
+            ) : !ocupado && <button type="button" className="action-btn" onClick={() => setRevision((n) => n + 1)}>Reintentar lectura</button>}
+            {error && <p className="private-error" role="alert">{error}</p>}
+          </div>
+        </div>
+      </div>
+      {autorizado && contenido && <div className="notebook-controls private-controls">
+        <span className="autosave-status" role="status">
+          {guardando
+            ? "Guardando…"
+            : sucio
+              ? "Guardando automáticamente…"
+              : guardado
+                ? <><Check size={14} aria-hidden="true" /> Guardado en tu cuaderno</>
+                : "Guardado automático activo"}
+        </span>
+        <div className="notebook-controls-right">
+          {sucio && (
+            <button type="button" className="action-btn" disabled={ocupado || guardando} onClick={descartar}>
+              Descartar
+            </button>
+          )}
+          <button type="button" className="action-btn primary" disabled={ocupado || guardando || (!sucio && !error)} onClick={() => ejecutarGuardado()}>
+            <Save size={16} /> Guardar
+          </button>
+        </div>
+      </div>}
+    </section>
+  );
+}

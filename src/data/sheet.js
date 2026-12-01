@@ -1,0 +1,275 @@
+import prendasExcel from "./prendas_excel.json";
+import imagenesExcel from "./imagenes_excel.json";
+
+const SHEET_ID = import.meta.env.VITE_SHEET_ID || "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs";
+const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY || "";
+const GIDS = ["1314179527"];
+const API_BASE = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
+const RANGO = "A1:Z300";
+
+const IMAGENES = imagenesExcel || {};
+const imagenPara = (referencia) => IMAGENES[String(referencia ?? "").trim()] || "";
+
+const GVIZ = (gid) => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${gid}`;
+
+function parseGviz(text) {
+  const json = JSON.parse(text.replace(/^[^(]*\(/, "").replace(/\);?\s*$/, ""));
+  return json.table.rows.map((r) => (r.c || []).map((c) => (c == null ? "" : String(c.f ?? c.v ?? "").trim())));
+}
+
+function normalizarFilasApi(valores, ancho = 26) {
+  return (valores || []).map((fila) =>
+    Array.from({ length: Math.max(ancho, fila.length) }, (_, i) => String(fila[i] ?? "").trim())
+  );
+}
+
+const VALORES_VACIOS = new Set(["", "-", "--", "—", "N/A", "NA", "(EN BLANCO)", "EN BLANCO", "SIN DATO"]);
+
+function limpiar(valor) {
+  const texto = String(valor ?? "").trim();
+  return VALORES_VACIOS.has(texto.toUpperCase()) ? "" : texto;
+}
+
+function sinDatoEnNota(nota) {
+  const texto = limpiar(nota);
+  if (!texto) return false;
+  if (/:\s*[-—]$/.test(texto)) return false;
+  if (/^Marca:\s*\(en blanco\)$/i.test(texto)) return false;
+  return true;
+}
+
+function normalizarPrenda(p) {
+  const nota = Array.isArray(p.nota) ? p.nota.map(limpiar).filter(sinDatoEnNota) : [];
+  return {
+    ...p,
+    referencia: limpiar(p.referencia),
+    refInterna: limpiar(p.refInterna),
+    codigo: limpiar(p.codigo),
+    imagen: imagenPara(p.referencia),
+    prenda: limpiar(p.prenda),
+    color: limpiar(p.color),
+    tallas: limpiar(p.tallas),
+    material: limpiar(p.material),
+    inventario: limpiar(p.inventario),
+    evento: limpiar(p.evento),
+    marca: limpiar(p.marca),
+    oc: limpiar(p.oc),
+    fechaEntrega: limpiar(p.fechaEntrega),
+    precioConfeccion: limpiar(p.precioConfeccion),
+    precioVenta: limpiar(p.precioVenta),
+    nota,
+  };
+}
+
+function getField(rows, r, c, label, maxDown = 22) {
+  const target = label.toUpperCase();
+  for (let rr = r; rr < Math.min(rows.length, r + maxDown); rr++) {
+    if (String(rows[rr][c] || "").trim().toUpperCase() === target) {
+      return limpiar(rows[rr][c + 1]);
+    }
+  }
+  return "";
+}
+
+function collectColors(rows, r, c, maxDown = 22) {
+  for (let rr = r; rr < Math.min(rows.length, r + maxDown); rr++) {
+    if (String(rows[rr][c] || "").trim().toUpperCase() === "COLORES") {
+      const vals = [];
+      for (let k = rr; k < Math.min(rows.length, rr + 6); k++) {
+        const v = limpiar(rows[k][c + 1]);
+        const n = limpiar(rows[k][c + 2]) || limpiar(rows[k][c + 3]);
+        if (v && v.toUpperCase() !== "COLORES" && !/^DESCRIPCION/i.test(v)) {
+          vals.push(n && n !== "0" ? `${v} (${n})` : v);
+        }
+      }
+      return vals;
+    }
+  }
+  return [];
+}
+
+function parseRows(rows, gid, hoja = "") {
+  const cols = [1, 6, 11];
+  const items = [];
+  const seen = new Set();
+  for (let r = 0; r < rows.length; r++) {
+    for (const c of cols) {
+      const cell = String(rows[r][c] || "").trim().toUpperCase();
+      if (cell !== "DESCRIPCION DE LA PRENDA:") continue;
+      const desc = limpiar(rows[r][c + 1]);
+      const ref = getField(rows, r, c, "REF");
+      const refInterna = getField(rows, r, c, "REF INTERNA");
+      const evento = getField(rows, r, c, "EVENTO");
+      const marca = getField(rows, r, c, "MARCA");
+      const tallas = getField(rows, r, c, "TALLAS");
+      const precioConf = getField(rows, r, c, "PRECIO CONFECCION");
+      const fecha = getField(rows, r, c, "FECHA DE ENTREGA");
+      const precioVenta = getField(rows, r, c, "PRECIO VENTA");
+      const oc = getField(rows, r, c, "OC");
+      const unidades = getField(rows, r, c, "UNIDADES");
+      const colores = collectColors(rows, r, c);
+      const notasRaw = getField(rows, r, c, "NOTAS:");
+      if (!ref && !desc) continue;
+      const key = `${gid}-${ref}-${desc}-${c}-${r}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const notas = [];
+      if (evento) notas.push(`Evento: ${evento}`);
+      if (marca) notas.push(`Marca: ${marca}`);
+      if (oc) notas.push(`OC: ${oc}`);
+      if (fecha) notas.push(`Fecha de entrega: ${fecha}`);
+      if (precioConf) notas.push(`Precio confección: ${precioConf}`);
+      if (precioVenta) notas.push(`Precio venta: ${precioVenta}`);
+      if (notasRaw) notas.push(notasRaw);
+      items.push({
+        id: key,
+        referencia: ref,
+        refInterna,
+        codigo: refInterna || ref,
+        prenda: desc,
+        color: colores.join(", "),
+        tallas,
+        material: marca ? `Marca: ${marca}` : "",
+        inventario: unidades && unidades !== "0" ? `${unidades} unidades` : "",
+        imagen: imagenPara(ref),
+        evento,
+        marca,
+        oc,
+        fechaEntrega: fecha,
+        precioConfeccion: precioConf,
+        precioVenta,
+        nota: notas.length ? notas : [],
+        hoja,
+        _gid: gid,
+      });
+    }
+  }
+  return items;
+}
+
+function clave(it) {
+  return `${it.referencia || ""}|${it.prenda || ""}`.toLowerCase();
+}
+
+function mergeDatos(base, extra) {
+  const map = new Map();
+  for (const it of base) map.set(clave(it), it);
+  for (const it of extra) {
+    const k = clave(it);
+    const previo = map.get(k);
+    if (!previo) {
+      map.set(k, it);
+      continue;
+    }
+    map.set(k, {
+      ...previo,
+      ...it,
+      id: previo.id || it.id,
+      imagen: it.imagen || "",
+      nota: it.nota?.length ? it.nota : previo.nota,
+      hoja: it.hoja || previo.hoja,
+    });
+  }
+  return [...map.values()];
+}
+
+const CACHE_MS = 5 * 60 * 1000;
+let cacheApi = null;
+let apiBloqueadaHasta = 0;
+
+async function cargarDesdeApi() {
+  const ahora = Date.now();
+  if (cacheApi && ahora - cacheApi.at < CACHE_MS) return cacheApi.datos;
+
+  const metaRes = await fetch(
+    `${API_BASE}?fields=sheets(properties(sheetId,title))&key=${encodeURIComponent(API_KEY)}`,
+    { cache: "no-store" }
+  );
+  if (!metaRes.ok) throw new Error(`Sheets API ${metaRes.status}`);
+  const meta = await metaRes.json();
+  const hojas = (meta.sheets || [])
+    .map((s) => s.properties)
+    .filter((p) => p && p.title);
+
+  const rangos = hojas.map((p) => `'${String(p.title).replace(/'/g, "''")}'!${RANGO}`);
+  const query = rangos.map((r) => `ranges=${encodeURIComponent(r)}`).join("&");
+  const res = await fetch(
+    `${API_BASE}/values:batchGet?${query}&key=${encodeURIComponent(API_KEY)}`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`Sheets API batch ${res.status}`);
+  const data = await res.json();
+  const porRango = new Map(
+    (data.valueRanges || []).map((v) => [String(v.range || ""), v.values || []])
+  );
+
+  const items = hojas.flatMap((prop) => {
+    const titulo = String(prop.title);
+    const rango = `'${titulo.replace(/'/g, "''")}'!${RANGO}`;
+    let valores = porRango.get(rango);
+    if (!valores) {
+      const buscado = titulo.replace(/'/g, "''");
+      const entrada = [...porRango.entries()].find(([k]) => k.includes(buscado));
+      valores = entrada?.[1] || [];
+    }
+    return parseRows(normalizarFilasApi(valores), String(prop.sheetId), titulo);
+  });
+
+  const datos = { items, hojas: hojas.map((p) => p.title), errors: [] };
+  cacheApi = { at: ahora, datos };
+  return datos;
+}
+
+export async function cargarPrendasDesdeSheet() {
+  const local = (Array.isArray(prendasExcel) ? prendasExcel : []).map(normalizarPrenda);
+  const hojasLocales = [...new Set(local.map((p) => p.hoja).filter(Boolean))];
+  let errorApi = "";
+
+  if (API_KEY && Date.now() >= apiBloqueadaHasta) {
+    try {
+      const api = await cargarDesdeApi();
+      if (api.items.length) {
+        const items = mergeDatos(local, api.items).map(normalizarPrenda);
+        return { items, errors: [], origen: "api", hojas: api.hojas };
+      }
+    } catch (e) {
+      // Si la API falla, se usa la copia local + gviz.
+      errorApi = String(e.message || e);
+      if (/429|quota|rate limit|demasiadas/i.test(errorApi)) {
+        apiBloqueadaHasta = Date.now() + CACHE_MS;
+      }
+    }
+  }
+
+  try {
+    const results = await Promise.allSettled(
+      GIDS.map(async (gid) => {
+        const res = await fetch(GVIZ(gid), { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status} gid ${gid}`);
+        const text = await res.text();
+        return parseRows(parseGviz(text), gid);
+      })
+    );
+    const live = results
+      .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+      .map(normalizarPrenda);
+    const errors = results.filter((r) => r.status === "rejected").map((r) => String(r.reason));
+    if (errorApi) errors.unshift(`API: ${errorApi}`);
+    const items = mergeDatos(local, live);
+    return {
+      items,
+      errors: items.length ? [] : errors,
+      origen: items.length ? "excel-local" : "local",
+      hojas: hojasLocales,
+    };
+  } catch (e) {
+    return {
+      items: local,
+      errors: local.length ? [] : [errorApi ? `API: ${errorApi}` : String(e.message || e)],
+      origen: local.length ? "excel-local" : "local",
+      hojas: hojasLocales,
+    };
+  }
+}
+
+export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?gid=${GIDS[0]}#gid=${GIDS[0]}`;
