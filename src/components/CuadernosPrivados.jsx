@@ -318,12 +318,13 @@ export default function CuadernosPrivados({
             top: "10%",
             right: "1rem",
             width: "320px",
-            background: "#fff",
-            border: "1px solid #ccc",
-            borderRadius: "8px",
+            background: "var(--card)",
+            border: "1px solid var(--line)",
+            borderRadius: "var(--radius)",
             padding: "1rem",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            boxShadow: "var(--shadow)",
             zIndex: 1000,
+            color: "var(--text)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
