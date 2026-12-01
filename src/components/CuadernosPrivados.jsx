@@ -106,6 +106,7 @@ export default function CuadernosPrivados({
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [notasLibres, setNotasLibres] = useState("");
+  const [mostrarNotas, setMostrarNotas] = useState(false);
   const vigente = useRef(0);
   const ultimoContenidoRef = useRef(null);
   const ultimoDraftRef = useRef(draft);
@@ -301,15 +302,50 @@ export default function CuadernosPrivados({
         </div>
       </div>
       {autorizado && contenido && (
-        <div style={{ padding: "0.5rem 1rem" }}>
-          <label style={{ fontWeight: 600 }}>Notas libres:</label>
+        <button
+          type="button"
+          className="action-btn"
+          onClick={() => setMostrarNotas((v) => !v)}
+          style={{ margin: "0.5rem 1rem" }}
+        >
+          Nota
+        </button>
+      )}
+      {autorizado && contenido && mostrarNotas && (
+        <div
+          style={{
+            position: "fixed",
+            top: "10%",
+            right: "1rem",
+            width: "320px",
+            background: "#fff",
+            border: "1px solid #ccc",
+            borderRadius: "8px",
+            padding: "1rem",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            zIndex: 1000,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+            <strong>Notas libres</strong>
+            <button type="button" onClick={() => setMostrarNotas(false)}>✕</button>
+          </div>
           <textarea
             value={notasLibres}
             onChange={(e) => setNotasLibres(e.target.value)}
-            rows={4}
-            style={{ width: "100%", marginTop: "0.25rem" }}
+            rows={8}
+            style={{ width: "100%" }}
             placeholder="Escribe lo que quieras…"
           />
+          <button
+            type="button"
+            className="action-btn primary"
+            style={{ marginTop: "0.5rem" }}
+            disabled={ocupado || guardando}
+            onClick={() => ejecutarGuardado()}
+          >
+            Guardar
+          </button>
         </div>
       )}
       {autorizado && contenido && <div className="notebook-controls private-controls">
