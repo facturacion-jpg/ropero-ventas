@@ -24,6 +24,10 @@ export function clavePrenda(prenda) {
 }
 
 export async function pedirCuadernos(body, opciones = {}) {
+  // En GitHub Pages (u otro hosting estático) no hay PHP: usar almacenamiento local.
+  if (typeof window !== "undefined" && window.location && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
+    return await pedirCuadernosLocal(body);
+  }
   let respuesta;
   try {
     respuesta = await fetch(new URL("api/cuadernos.php", document.baseURI), {
