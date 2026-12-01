@@ -35,6 +35,14 @@ export async function pedirCuadernos(body, opciones = {}) {
   } catch {
     throw new Error("No se pudo conectar con el servicio de cuadernos.");
   }
+  if (respuesta.status === 404 || respuesta.status === 405) {
+    const error = new Error(
+      "Los cuadernos privados requieren el servicio PHP, que no está disponible en la versión publicada en GitHub Pages. Puedes usarlos desde la versión local."
+    );
+    error.status = respuesta.status;
+    error.sinServicio = true;
+    throw error;
+  }
   let datos;
   try {
     datos = await respuesta.json();

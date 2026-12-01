@@ -1,8 +1,8 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
-import Header from "./components/Header.jsx";
+import Header from "./components/header.jsx";
 import CarruselPrendas from "./components/CarruselPrendas.jsx";
-import Referencias from "./components/Referencias.jsx";
-import Notas from "./components/Notas.jsx";
+import Referencias from "./components/referencias.jsx";
+import Notas from "./components/notas.jsx";
 import Ropero from "./components/Ropero.jsx";
 import { prendas as prendasIniciales } from "./data/prendas.js";
 import { cargarPrendasDesdeSheet, SHEET_URL } from "./data/sheet.js";

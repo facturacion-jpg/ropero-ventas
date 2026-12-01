@@ -17,13 +17,18 @@ async function puertoDisponible() {
 }
 
 export default defineConfig(async ({ command }) => {
-  if (command !== "serve") return { plugins: [react()] };
+  // En GitHub Pages el sitio se sirve en /<repositorio>/, así que la base se
+  // define en tiempo de build con VITE_BASE_PATH. En local queda en "/".
+  const base = process.env.VITE_BASE_PATH || "/";
+
+  if (command !== "serve") return { base, plugins: [react()] };
 
   const puerto = await puertoDisponible();
   const directorioPublico = fileURLToPath(new URL("./public", import.meta.url));
   const php = process.env.PHP_BINARY || (existsSync("C:/xampp/php/php.exe") ? "C:/xampp/php/php.exe" : "php");
 
   return {
+    base,
     plugins: [
       react(),
       {

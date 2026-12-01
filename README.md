@@ -37,6 +37,16 @@ src/
   main.jsx         Punto de entrada
 ```
 
+## Despliegue (GitHub Pages)
+
+El sitio se publica automáticamente en cada push a `main` mediante
+`.github/workflows/deploy.yml`.
+
+- URL: https://facturacion-jpg.github.io/ropero-ventas/
+- La base de Vite se define con `VITE_BASE_PATH` en el workflow (`/ropero-ventas/`).
+- GitHub Pages solo sirve archivos estáticos: **los cuadernos privados (PIN)
+  necesitan el servicio PHP y solo funcionan en la versión local** con XAMPP.
+
 ## Nota sobre variables de entorno
 
 `.env.local` contiene secretos y **no** se sube al repositorio. Solo se versiona

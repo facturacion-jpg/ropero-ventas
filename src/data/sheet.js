@@ -7,6 +7,18 @@ const GIDS = ["1314179527"];
 const API_BASE = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
 const RANGO = "A1:Z300";
 
+const BASE = import.meta.env.BASE_URL || "/";
+
+// Adapta las rutas absolutas ("/prendas/...") al subdirectorio donde se publica
+// el sitio (por ejemplo "/ropero-ventas/" en GitHub Pages).
+function rutaPublica(ruta) {
+  if (!ruta || typeof ruta !== "string") return "";
+  if (!ruta.startsWith("/")) return ruta;
+  const base = BASE.replace(/\/$/, "");
+  if (base && ruta.startsWith(`${base}/`)) return ruta;
+  return `${base}${ruta}`;
+}
+
 const IMAGENES = imagenesExcel || {};
 const imagenPara = (referencia) => IMAGENES[String(referencia ?? "").trim()] || "";
 
@@ -45,7 +57,7 @@ function normalizarPrenda(p) {
     referencia: limpiar(p.referencia),
     refInterna: limpiar(p.refInterna),
     codigo: limpiar(p.codigo),
-    imagen: imagenPara(p.referencia),
+    imagen: rutaPublica(imagenPara(p.referencia) || p.imagen || ""),
     prenda: limpiar(p.prenda),
     color: limpiar(p.color),
     tallas: limpiar(p.tallas),
