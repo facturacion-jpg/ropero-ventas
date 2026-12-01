@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { pedirCuadernosLocal } from "../data/cuadernosLocal.js";
 import { Check, Lock, Save } from "lucide-react";
 import CuadernoFicha, {
   crearFichaVacia,
@@ -33,15 +34,19 @@ export async function pedirCuadernos(body, opciones = {}) {
       ...opciones,
     });
   } catch {
-    throw new Error("No se pudo conectar con el servicio de cuadernos.");
+    try {
+      return await pedirCuadernosLocal(body);
+    } catch {
+      throw new Error("No se pudo conectar con el servicio de cuadernos.");
+    }
   }
   if (respuesta.status === 404 || respuesta.status === 405) {
-    const error = new Error(
-      "Los cuadernos privados requieren el servicio PHP, que no está disponible en la versión publicada en GitHub Pages. Puedes usarlos desde la versión local."
-    );
-    error.status = respuesta.status;
-    error.sinServicio = true;
-    throw error;
+    // Sin servicio PHP (GitHub Pages): usar almacenamiento local del navegador.
+    try {
+      return await pedirCuadernosLocal(body);
+    } catch (fallo) {
+      throw fallo;
+    }
   }
   let datos;
   try {
