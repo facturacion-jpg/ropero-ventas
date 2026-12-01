@@ -11,6 +11,9 @@ function getSheet() {
   if (!sh) {
     sh = ss.insertSheet(HOJA);
     sh.appendRow(["Cuaderno", "Prenda", "PIN", "Ficha (JSON)", "Resumen", "Actualizado"]);
+  } else if (sh.getLastColumn() < 6) {
+    sh.getRange(1, 5).setValue("Resumen");
+    sh.getRange(1, 6).setValue("Actualizado");
   }
   return sh;
 }
