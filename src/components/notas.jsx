@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, X } from "lucide-react";
-import CuadernosPrivados, { CUADERNOS, clavePrenda, pedirCuadernos } from "./CuadernosPrivados";
+import CuadernosPrivados, { CUADERNOS, clavePrenda, pedirCuadernos } from "./CuadernosPrivados.jsx";
 
 const PRIMER_CUADERNO = CUADERNOS[0][0];
 
