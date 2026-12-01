@@ -215,6 +215,7 @@ export default function CuadernosPrivados({
         const normalizada = normalizarFicha(cuaderno, datos.ficha, true);
         ultimoContenidoRef.current = normalizada;
         ultimoDraftRef.current = normalizada;
+      setNotasLibres(typeof normalizada.notasLibres === "string" ? normalizada.notasLibres : "");
         setContenido(normalizada);
         setDraft(normalizada);
         setNotasLibres(typeof normalizada.notasLibres === "string" ? normalizada.notasLibres : "");
