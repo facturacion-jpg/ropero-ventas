@@ -28,12 +28,17 @@ export async function pedirCuadernos(body, opciones = {}) {
   // Si hay URL de Google Apps Script configurada, usarla (funciona en cualquier hosting).
   if (urlSheets) {
     try {
+      console.log("[pedirCuadernos] fetch URL:", urlSheets);
+      console.log("[pedirCuadernos] body enviado:", body);
       const r = await fetch(urlSheets, {
         method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      console.log("[pedirCuadernos] respuesta status:", r.status);
+      console.log("[pedirCuadernos] respuesta text:", await r.text());
       const datos = await r.json();
+      console.log("[pedirCuadernos] datos parseados:", datos);
       if (!datos || datos.ok !== true) {
         const e = new Error(datos?.error || "Error del servicio de cuadernos.");
         e.status = r.status;
@@ -41,6 +46,7 @@ export async function pedirCuadernos(body, opciones = {}) {
       }
       return datos;
     } catch (fallo) {
+      console.error("[pedirCuadernos] ERROR:", fallo.message, fallo);
       throw fallo;
     }
   }
