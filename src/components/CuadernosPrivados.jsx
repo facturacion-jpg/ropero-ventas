@@ -24,7 +24,27 @@ export function clavePrenda(prenda) {
 }
 
 export async function pedirCuadernos(body, opciones = {}) {
-  // En GitHub Pages (u otro hosting estático) no hay PHP: usar almacenamiento local.
+  const urlSheets = import.meta.env.VITE_CUADERNOS_URL;
+  // Si hay URL de Google Apps Script configurada, usarla (funciona en cualquier hosting).
+  if (urlSheets) {
+    try {
+      const r = await fetch(urlSheets, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+      });
+      const datos = await r.json();
+      if (!datos || datos.ok !== true) {
+        const e = new Error(datos?.error || "Error del servicio de cuadernos.");
+        e.status = r.status;
+        throw e;
+      }
+      return datos;
+    } catch (fallo) {
+      throw fallo;
+    }
+  }
+  // En GitHub Pages sin URL configurada: usar almacenamiento local.
   if (typeof window !== "undefined" && window.location && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
     return await pedirCuadernosLocal(body);
   }
