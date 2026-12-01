@@ -3,9 +3,10 @@
 // Despliega como Web App: ejecutar como tú, acceso cualquiera.
 
 const HOJA = "Cuadernos";
+const SHEET_ID = "1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8";
 
 function getSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(SHEET_ID);
   var sh = ss.getSheetByName(HOJA);
   if (!sh) {
     sh = ss.insertSheet(HOJA);
