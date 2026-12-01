@@ -312,41 +312,26 @@ export default function CuadernosPrivados({
         </button>
       )}
       {autorizado && contenido && mostrarNotas && (
-        <div
-          style={{
-            position: "fixed",
-            top: "10%",
-            right: "1rem",
-            width: "320px",
-            background: "var(--card)",
-            border: "1px solid var(--line)",
-            borderRadius: "var(--radius)",
-            padding: "1rem",
-            boxShadow: "var(--shadow)",
-            zIndex: 1000,
-            color: "var(--text)",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+        <div className="note-float">
+          <div className="note-float-head">
             <strong>Notas libres</strong>
-            <button type="button" onClick={() => setMostrarNotas(false)}>✕</button>
+            <button type="button" className="note-float-close" onClick={() => setMostrarNotas(false)}>✕</button>
           </div>
           <textarea
             value={notasLibres}
             onChange={(e) => setNotasLibres(e.target.value)}
-            rows={8}
-            style={{ width: "100%" }}
             placeholder="Escribe lo que quieras…"
           />
-          <button
-            type="button"
-            className="action-btn primary"
-            style={{ marginTop: "0.5rem" }}
-            disabled={ocupado || guardando}
-            onClick={() => ejecutarGuardado()}
-          >
-            Guardar
-          </button>
+          <div className="note-float-actions">
+            <button
+              type="button"
+              className="action-btn primary"
+              disabled={ocupado || guardando}
+              onClick={() => ejecutarGuardado()}
+            >
+              Guardar
+            </button>
+          </div>
         </div>
       )}
       {autorizado && contenido && <div className="notebook-controls private-controls">
