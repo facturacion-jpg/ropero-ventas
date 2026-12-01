@@ -48,8 +48,7 @@ export async function pedirCuadernosLocal(body) {
     return { ok: true };
   }
 
-  const e = new Error("Acción no soportada.");
-  e.status = 400;
-  throw e;
+  // Acción desconocida: no bloquear la UI.
+  return { ok: true };
 }
 
