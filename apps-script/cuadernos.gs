@@ -1,6 +1,34 @@
-// Google Apps Script: backend para cuadernos privados.
-// Despliega como Web App (ejecutar como tú, acceso: cualquiera).
-// Guarda en PropertiesService (Script Properties) por cuaderno+prenda.
+// Google Apps Script: cuadernos privados guardados en una hoja de Google Sheets.
+// Crea una hoja llamada "Cuadernos" con columnas: Cuaderno | Prenda | PIN | Ficha | Actualizado
+// Despliega como Web App: ejecutar como tú, acceso cualquiera.
+
+const HOJA = "Cuadernos";
+
+function getSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(HOJA);
+  if (!sh) {
+    sh = ss.insertSheet(HOJA);
+    sh.appendRow(["Cuaderno", "Prenda", "PIN", "Ficha", "Actualizado"]);
+  }
+  return sh;
+}
+
+function findRow(sh, cuaderno, prenda) {
+  var data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === cuaderno && String(data[i][1]) === prenda) return i + 1;
+  }
+  return -1;
+}
+
+function findPinRow(sh, cuaderno) {
+  var data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === cuaderno && String(data[i][2]) !== "") return i + 1;
+  }
+  return -1;
+}
 
 function doPost(e) {
   try {
@@ -11,33 +39,39 @@ function doPost(e) {
     var pin = String(body.pin || "");
     var ficha = body.ficha;
 
-    var props = PropertiesService.getScriptProperties();
+    var sh = getSheet();
 
     if (action === "unlock") {
-      var pinKey = "pin:" + cuaderno;
-      var stored = props.getProperty(pinKey);
-      if (!stored) {
+      var row = findPinRow(sh, cuaderno);
+      if (row === -1) {
         if (!/^\d{4,12}$/.test(pin)) throw new Error("PIN inválido");
-        props.setProperty(pinKey, pin);
+        sh.appendRow([cuaderno, "", pin, "", new Date()]);
         return json({ ok: true, autorizados: [cuaderno], master: true });
       }
-      if (stored !== pin) {
-        return json({ ok: false, error: "PIN incorrecto." }, 403);
-      }
+      var stored = String(sh.getRange(row, 3).getValue());
+      if (stored !== pin) return json({ ok: false, error: "PIN incorrecto." }, 403);
       return json({ ok: true, autorizados: [cuaderno], master: true });
     }
 
     if (action === "read") {
-      var key = "ficha:" + cuaderno + ":" + prenda;
-      var raw = props.getProperty(key);
+      var r = findRow(sh, cuaderno, prenda);
       var fichaVal = null;
-      if (raw) { try { fichaVal = JSON.parse(raw); } catch (err) { fichaVal = null; } }
+      if (r !== -1) {
+        var raw = sh.getRange(r, 4).getValue();
+        if (raw) { try { fichaVal = JSON.parse(String(raw)); } catch (err) { fichaVal = null; } }
+      }
       return json({ ok: true, ficha: fichaVal });
     }
 
     if (action === "save") {
-      var key2 = "ficha:" + cuaderno + ":" + prenda;
-      props.setProperty(key2, JSON.stringify(ficha));
+      var r2 = findRow(sh, cuaderno, prenda);
+      var now = new Date();
+      if (r2 === -1) {
+        sh.appendRow([cuaderno, prenda, "", JSON.stringify(ficha), now]);
+      } else {
+        sh.getRange(r2, 4).setValue(JSON.stringify(ficha));
+        sh.getRange(r2, 5).setValue(now);
+      }
       return json({ ok: true });
     }
 
