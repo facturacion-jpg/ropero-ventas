@@ -147,7 +147,12 @@ export default function CuadernosPrivados({
       try {
         while (vigente.current === turno) {
           const objetivo = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
-           objetivo.notasLibres = notasLibres;
+ // Asegurar que notasLibres venga del estado o del draft guardado
+ if (notasLibres && typeof notasLibres === "string") {
+   objetivo.notasLibres = notasLibres;
+ } else if (ultimoDraftRef.current && typeof ultimoDraftRef.current.notasLibres === "string") {
+   objetivo.notasLibres = ultimoDraftRef.current.notasLibres;
+ }
           const guardadoActual = normalizarFicha(cuaderno, ultimoContenidoRef.current, true);
           if (JSON.stringify(objetivo) === JSON.stringify(guardadoActual)) break;
           await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: objetivo });
