@@ -192,7 +192,7 @@ export default function Notas({ prenda, cuadernoAbierto, setCuadernoAbierto }) {
 
       {cuadernoAbierto && (
         <div className="modal-overlay notebook-overlay" role="presentation" onClick={cerrarCuaderno}>
-          <div className="notebook-modal" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrarCuaderno(); } }} role="dialog" aria-modal="true" aria-label="Cuaderno de notas">
+          <div className="notebook-modal" data-cuaderno={seleccion} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrarCuaderno(); } }} role="dialog" aria-modal="true" aria-label="Cuaderno de notas">
             <div className="notebook-top">
               <div>
                 <div className="notebook-kicker">Cuadernos privados</div>
@@ -219,7 +219,7 @@ export default function Notas({ prenda, cuadernoAbierto, setCuadernoAbierto }) {
             <div className="notebook-layout">
               <nav className="notebook-menu" aria-label="Seleccionar cuaderno">
                 {CUADERNOS.map(([id, nombre]) => (
-                  <button type="button" key={id} className={`notebook-menu-button ${seleccion === id ? "active" : ""}`} aria-current={seleccion === id ? "page" : undefined} onClick={() => cambiarCuaderno(id)}>{nombre}</button>
+                  <button type="button" key={id} data-cuaderno={id} className={`notebook-menu-button ${seleccion === id ? "active" : ""}`} aria-current={seleccion === id ? "page" : undefined} onClick={() => cambiarCuaderno(id)}>{nombre}</button>
                 ))}
               </nav>
               <div className="notebook-content">

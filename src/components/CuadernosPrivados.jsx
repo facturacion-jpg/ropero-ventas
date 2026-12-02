@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, Lock, Save } from "lucide-react";
+import { Check, GripHorizontal, Lock, Save, StickyNote, X } from "lucide-react";
 import CuadernoFicha, { crearFichaVacia, normalizarFicha } from "./CuadernoFicha.jsx";
 import { CUADERNOS_URL, llamarAppsScript } from "../data/config.js";
 
@@ -17,6 +17,17 @@ export const CUADERNOS = [
 
 export function clavePrenda(prenda) {
   return JSON.stringify([String(prenda?.referencia || "").trim().toLowerCase(), String(prenda?.prenda || "").trim().toLowerCase()]);
+}
+
+// Mantiene la ventana de notas dentro de la pantalla al arrastrarla.
+function limitarPosicionNota(x, y, ancho, alto) {
+  const margen = 8;
+  const maxX = Math.max(margen, window.innerWidth - ancho - margen);
+  const maxY = Math.max(margen, window.innerHeight - alto - margen);
+  return {
+    x: Math.min(Math.max(margen, x), maxX),
+    y: Math.min(Math.max(margen, y), maxY),
+  };
 }
 
 export async function pedirCuadernos(body, opciones = {}) {
@@ -90,6 +101,10 @@ export default function CuadernosPrivados({
   const [revision, setRevision] = useState(0);
   const [notasLibres, setNotasLibres] = useState("");
   const [mostrarNotas, setMostrarNotas] = useState(false);
+  const [posNota, setPosNota] = useState(null);
+  const [arrastrandoNota, setArrastrandoNota] = useState(false);
+  const notaRef = useRef(null);
+  const arrastreNotaRef = useRef(null);
   const vigente = useRef(0);
   const ultimoContenidoRef = useRef(null);
   const ultimoDraftRef = useRef(draft);
@@ -213,6 +228,106 @@ export default function CuadernosPrivados({
     };
   }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
 
+  // Posiciona la ventana de notas la primera vez que se abre y la mantiene
+  // visible si cambia el tamaño de la pantalla.
+  useLayoutEffect(() => {
+    if (!mostrarNotas) return;
+    const el = notaRef.current;
+    if (!el) return;
+    const ancho = el.offsetWidth || 340;
+    const alto = el.offsetHeight || 260;
+    setPosNota((prev) =>
+      prev
+        ? limitarPosicionNota(prev.x, prev.y, ancho, alto)
+        : limitarPosicionNota(
+            window.innerWidth - ancho - 20,
+            Math.max(12, window.innerHeight * 0.12),
+            ancho,
+            alto
+          )
+    );
+  }, [mostrarNotas]);
+
+  useEffect(() => {
+    if (!mostrarNotas) return;
+    const alRedimensionar = () => {
+      const el = notaRef.current;
+      if (!el) return;
+      setPosNota((prev) =>
+        prev ? limitarPosicionNota(prev.x, prev.y, el.offsetWidth, el.offsetHeight) : prev
+      );
+    };
+    window.addEventListener("resize", alRedimensionar);
+    return () => window.removeEventListener("resize", alRedimensionar);
+  }, [mostrarNotas]);
+
+  const empezarArrastreNota = (evento) => {
+    if (evento.button !== 0) return;
+    if (evento.target.closest("button, textarea, input, a")) return;
+    const el = notaRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    arrastreNotaRef.current = {
+      puntero: evento.pointerId,
+      dx: evento.clientX - rect.left,
+      dy: evento.clientY - rect.top,
+    };
+    setArrastrandoNota(true);
+    evento.currentTarget.setPointerCapture?.(evento.pointerId);
+    evento.preventDefault();
+  };
+
+  const moverArrastreNota = (evento) => {
+    const arrastre = arrastreNotaRef.current;
+    const el = notaRef.current;
+    if (!arrastre || !el || arrastre.puntero !== evento.pointerId) return;
+    setPosNota(
+      limitarPosicionNota(
+        evento.clientX - arrastre.dx,
+        evento.clientY - arrastre.dy,
+        el.offsetWidth,
+        el.offsetHeight
+      )
+    );
+  };
+
+  const terminarArrastreNota = (evento) => {
+    if (!arrastreNotaRef.current) return;
+    arrastreNotaRef.current = null;
+    setArrastrandoNota(false);
+    try {
+      evento.currentTarget.releasePointerCapture?.(evento.pointerId);
+    } catch {
+      // El puntero pudo haberse liberado antes.
+    }
+  };
+
+  // Permite mover la ventana con el teclado (flechas) cuando el encabezado
+  // tiene el foco.
+  const moverNotaConTeclado = (evento) => {
+    const paso = evento.shiftKey ? 48 : 16;
+    const desplazamiento = {
+      ArrowUp: [0, -paso],
+      ArrowDown: [0, paso],
+      ArrowLeft: [-paso, 0],
+      ArrowRight: [paso, 0],
+    }[evento.key];
+    if (!desplazamiento) return;
+    const el = notaRef.current;
+    if (!el) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    setPosNota(
+      limitarPosicionNota(
+        rect.left + desplazamiento[0],
+        rect.top + desplazamiento[1],
+        el.offsetWidth,
+        el.offsetHeight
+      )
+    );
+  };
+
   useEffect(() => {
     const turno = ++vigente.current;
     if (temporizadorRef.current) {
@@ -287,7 +402,7 @@ export default function CuadernosPrivados({
   };
 
   return (
-    <section aria-label={`Cuaderno ${nombre}`}>
+    <section aria-label={`Cuaderno ${nombre}`} data-cuaderno={cuaderno}>
       <div className="notebook-book">
         <div className="notebook-spine" aria-hidden="true" />
         <div className="notebook-page">
@@ -339,22 +454,40 @@ export default function CuadernosPrivados({
         </div>
       </div>}
       {autorizado && contenido && mostrarNotas && (
-        <div style={{
-          position: "fixed",
-          top: "12%",
-          right: "1.25rem",
-          width: "340px",
-          background: "#FFFBEA",
-          border: "1px solid #F2E6B8",
-          borderRadius: "12px",
-          padding: "1rem 1.1rem",
-          boxShadow: "0 12px 32px rgba(120, 90, 30, .12)",
-          zIndex: 1000,
-          color: "#3B3420",
-        }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: ".6rem" }}>
-            <strong style={{ fontSize: ".95rem", color: "#3B3420" }}>Notas libres</strong>
-            <button type="button" onClick={() => setMostrarNotas(false)} style={{ border: "0", background: "transparent", color: "#6B7280", fontSize: "1.1rem", padding: "2px 6x" }}>&times;</button>
+        <div
+          ref={notaRef}
+          className={`note-float${arrastrandoNota ? " is-dragging" : ""}`}
+          style={posNota ? { left: posNota.x, top: posNota.y, right: "auto", bottom: "auto" } : undefined}
+          role="dialog"
+          aria-label="Notas libres"
+          onKeyDown={(evento) => {
+            if (evento.key === "Escape") {
+              evento.stopPropagation();
+              setMostrarNotas(false);
+            }
+          }}
+        >
+          <div
+            className="note-float-head"
+            title="Arrastra para mover · o usa las flechas"
+            role="button"
+            tabIndex={0}
+            aria-label="Mover ventana de notas"
+            onPointerDown={empezarArrastreNota}
+            onPointerMove={moverArrastreNota}
+            onPointerUp={terminarArrastreNota}
+            onPointerCancel={terminarArrastreNota}
+            onKeyDown={moverNotaConTeclado}
+          >
+            <span className="note-float-icon" aria-hidden="true"><StickyNote size={18} /></span>
+            <div className="note-float-title">
+              <strong>Notas libres</strong>
+              <span>Arrastra esta ventana · se guarda con el cuaderno</span>
+            </div>
+            <GripHorizontal className="note-float-grip" size={18} aria-hidden="true" />
+            <button type="button" className="note-float-close" onClick={() => setMostrarNotas(false)} aria-label="Cerrar notas">
+              <X size={16} />
+            </button>
           </div>
           <textarea
             value={notasLibres}
@@ -366,10 +499,21 @@ export default function CuadernosPrivados({
               setGuardado(false);
               setDraft(nueva);
             }}
-            placeholder="Escribe lo que quieras…"
+            placeholder="Escribe aquí tus notas…"
+            aria-label="Notas libres de la prenda"
           />
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button type="button" style={{ marginTop: ".5rem", padding: ".4rem .8rem", fontSize: ".85rem" }} disabled={ocupado || guardando} onClick={() => ejecutarGuardado()}>Guardar</button>
+          <div className="note-float-actions">
+            <span className="note-float-meta">
+              {notasLibres.trim() ? `${notasLibres.length} caracteres` : "Sin notas todavía"}
+            </span>
+            <button
+              type="button"
+              className="action-btn primary"
+              disabled={ocupado || guardando}
+              onClick={() => ejecutarGuardado()}
+            >
+              <Save size={14} /> Guardar
+            </button>
           </div>
         </div>
       )}
