@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { pedirCuadernosLocal } from "../data/cuadernosLocal.js";
 import { Check, Lock, Save } from "lucide-react";
 import CuadernoFicha, {
   crearFichaVacia,
@@ -28,30 +27,30 @@ export async function pedirCuadernos(body, opciones = {}) {
   // Si hay URL de Google Apps Script configurada, usarla (funciona en cualquier hosting).
   if (urlSheets) {
     try {
-      console.log("[pedirCuadernos] fetch URL:", urlSheets);
-      console.log("[pedirCuadernos] body enviado:", body);
       const r = await fetch(urlSheets, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      console.log("[pedirCuadernos] respuesta status:", r.status);
-      console.log("[pedirCuadernos] respuesta text:", await r.text());
-      const datos = await r.json();
-      console.log("[pedirCuadernos] datos parseados:", datos);
+      const texto = await r.text();
+      console.log("=== RESPUESTA SHEETS ===");
+      console.log("status:", r.status);
+      console.log("body:", texto);
+      const datos = JSON.parse(texto);
       if (!datos || datos.ok !== true) {
-        const e = new Error(datos?.error || "Error del servicio de cuadernos.");
-        e.status = r.status;
-        throw e;
+        alert("Error del servicio: " + (datos?.error || "respuesta inválida") + " (status " + r.status + ")");
+        throw new Error(datos?.error || "respuesta inválida");
       }
       return datos;
     } catch (fallo) {
-      console.error("[pedirCuadernos] ERROR:", fallo.message, fallo);
+      alert("Error conectando con Google Sheets: " + fallo.message);
       throw fallo;
     }
   }
   // En GitHub Pages sin URL configurada: usar almacenamiento local.
   if (typeof window !== "undefined" && window.location && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
+    // fallback local
+    const { pedirCuadernosLocal } = await import("../data/cuadernosLocal.js");
     return await pedirCuadernosLocal(body);
   }
   let respuesta;
@@ -61,10 +60,10 @@ export async function pedirCuadernos(body, opciones = {}) {
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify(body),
-      ...opciones,
     });
   } catch {
     try {
+      const { pedirCuadernosLocal } = await import("../data/cuadernosLocal.js");
       return await pedirCuadernosLocal(body);
     } catch {
       throw new Error("No se pudo conectar con el servicio de cuadernos.");
@@ -73,6 +72,7 @@ export async function pedirCuadernos(body, opciones = {}) {
   if (respuesta.status === 404 || respuesta.status === 405) {
     // Sin servicio PHP (GitHub Pages): usar almacenamiento local del navegador.
     try {
+      const { pedirCuadernosLocal } = await import("../data/cuadernosLocal.js");
       return await pedirCuadernosLocal(body);
     } catch (fallo) {
       throw fallo;
@@ -111,8 +111,6 @@ export default function CuadernosPrivados({
   const [guardado, setGuardado] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const [notasLibres, setNotasLibres] = useState("");
-  const [mostrarNotas, setMostrarNotas] = useState(false);
   const vigente = useRef(0);
   const ultimoContenidoRef = useRef(null);
   const ultimoDraftRef = useRef(draft);
@@ -153,24 +151,26 @@ export default function CuadernosPrivados({
       try {
         while (vigente.current === turno) {
           const objetivo = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
- // Asegurar que notasLibres venga del estado o del draft guardado
- if (notasLibres && typeof notasLibres === "string") {
-   objetivo.notasLibres = notasLibres;
- } else if (ultimoDraftRef.current && typeof ultimoDraftRef.current.notasLibres === "string") {
-   objetivo.notasLibres = ultimoDraftRef.current.notasLibres;
- }
           const guardadoActual = normalizarFicha(cuaderno, ultimoContenidoRef.current, true);
           if (JSON.stringify(objetivo) === JSON.stringify(guardadoActual)) break;
-          await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: objetivo });
+          // Llamar al servicio (Google Sheets o local)
+          try {
+            const res = await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: objetivo });
+            if (vigente.current !== turno) return false;
+            ultimoContenidoRef.current = objetivo;
+            setContenido(objetivo);
+          } catch (fallo) {
+            exito = false;
+            if (vigente.current === turno) {
+              setError(fallo.message || "Error guardando en el cuaderno.");
+            }
+          }
           if (vigente.current !== turno) return false;
-          ultimoContenidoRef.current = objetivo;
-          setContenido(objetivo);
         }
       } catch (fallo) {
         exito = false;
         if (vigente.current === turno) {
-          if (fallo.status === 403) actualizarSesion({ autorizados: [], master: false });
-          else setError(fallo.message);
+          setError(fallo.message || "Error guardando en el cuaderno.");
         }
       } finally {
         promesaGuardadoRef.current = null;
@@ -184,7 +184,7 @@ export default function CuadernosPrivados({
 
     promesaGuardadoRef.current = tarea;
     return tarea;
-  }, [cuaderno, clave, actualizarSesion]);
+  }, [cuaderno, clave, actualizarSesion, pedirCuadernos]);
 
   useEffect(() => {
     if (!registrarFlush) return;
@@ -213,7 +213,6 @@ export default function CuadernosPrivados({
     setGuardado(false);
     setError("");
     setPin("");
-    setNotasLibres("");
     setOcupado(false);
     if (!autorizado || cargandoSesion) return () => { vigente.current++; };
     setOcupado(true);
@@ -226,10 +225,12 @@ export default function CuadernosPrivados({
         const normalizada = normalizarFicha(cuaderno, datos.ficha, true);
         ultimoContenidoRef.current = normalizada;
         ultimoDraftRef.current = normalizada;
-      setNotasLibres(typeof normalizada.notasLibres === "string" ? normalizada.notasLibres : "");
         setContenido(normalizada);
         setDraft(normalizada);
-        setNotasLibres(typeof normalizada.notasLibres === "string" ? normalizada.notasLibres : "");
+        // Restaurar notas libres si vienen del JSON guardado
+        if (typeof normalizada.notasLibres === "string") {
+          setNotasLibres(normalizada.notasLibres);
+        }
       })
       .catch((fallo) => {
         if (vigente.current !== turno) return;
@@ -240,7 +241,10 @@ export default function CuadernosPrivados({
     return () => { vigente.current++; };
   }, [cuaderno, clave, autorizado, cargandoSesion, revision]);
 
-  // Sin autosave: solo se guarda al presionar el botón Guardar.
+  useEffect(() => {
+    // Sin autosave: solo se guarda al presionar el botón Guardar.
+    return;
+  }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
 
   const desbloquear = async (evento) => {
     evento.preventDefault();
@@ -274,9 +278,13 @@ export default function CuadernosPrivados({
     const base = normalizarFicha(cuaderno, contenido, true);
     ultimoDraftRef.current = base;
     setDraft(base);
-    setNotasLibres(typeof contenido?.notasLibres === "string" ? contenido.notasLibres : "");
     setError("");
   };
+
+  // --- NUEVO: estado para el panel de notas ---
+  const [notasLibres, setNotasLibres] = useState("");
+  const [mostrarNotas, setMostrarNotas] = useState(false);
+  // -------------------
 
   return (
     <section aria-label={`Cuaderno ${nombre}`}>
@@ -313,39 +321,6 @@ export default function CuadernosPrivados({
           </div>
         </div>
       </div>
-      {autorizado && contenido && (
-        <button
-          type="button"
-          className="action-btn"
-          onClick={() => setMostrarNotas((v) => !v)}
-          style={{ margin: "0.5rem 1rem" }}
-        >
-          Nota
-        </button>
-      )}
-      {autorizado && contenido && mostrarNotas && (
-        <div className="note-float">
-          <div className="note-float-head">
-            <strong>Notas libres</strong>
-            <button type="button" className="note-float-close" onClick={() => setMostrarNotas(false)}>✕</button>
-          </div>
-          <textarea
-            value={notasLibres}
-            onChange={(e) => setNotasLibres(e.target.value)}
-            placeholder="Escribe lo que quieras…"
-          />
-          <div className="note-float-actions">
-            <button
-              type="button"
-              className="action-btn primary"
-              disabled={ocupado || guardando}
-              onClick={() => ejecutarGuardado()}
-            >
-              Guardar
-            </button>
-          </div>
-        </div>
-      )}
       {autorizado && contenido && <div className="notebook-controls private-controls">
         <span className="autosave-status" role="status">
           {guardando
@@ -362,11 +337,72 @@ export default function CuadernosPrivados({
               Descartar
             </button>
           )}
-          <button type="button" className="action-btn primary" disabled={ocupado || guardando} onClick={() => ejecutarGuardado()}>
+          <button type="button" className="action-btn primary" disabled={ocupado || guardando || (!sucio && !error)} onClick={() => ejecutarGuardado()}>
             <Save size={16} /> Guardar
+          </button>
+          {/* Botón de Notas flotante */}
+          <button
+            type="button"
+            className="action-btn"
+            style={{ marginLeft: "0.5rem" }}
+            onClick={() => setMostrarNotas(true)}
+          >
+            Nota
           </button>
         </div>
       </div>}
+      {/* Panel flotante de notas - amarillo pastel, sin azul }>
+      {autorizado && contenido && mostrarNotas && (
+        <div style={{
+          position: "fixed",
+          top: "12%",
+          right: "1.25rem",
+          width: "340px",
+          background: "#FFFBEA",
+          border: "1px solid #F2E6B8",
+          borderRadius: "12px",
+          padding: "1rem 1.1rem",
+          boxShadow: "0 12px 32px rgba(120, 90, 30, .12)",
+          zIndex: 1000,
+          color: "#3B3420",
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: ".6rem" }}>
+            <strong style={{ fontSize: ".95rem", color: "#3B3420" }}>Notas libres</strong>
+            <button type="button" onClick={() => setMostrarNotas(false)} style={{ border: "0", background: "transparent", color: "#6B7280", fontSize: "1.1rem", padding: "2px 6px" }}>&times;</button>
+          </div>
+          <textarea
+            value={notasLibres}
+            onChange={(e) => setNotasLibres(e.target.value)}
+            style={{
+              width: "100%",
+              minHeight: "160px",
+              resize: "vertical",
+              border: "1px solid #E8D9A0",
+              borderRadius: "8px",
+              padding: ".6rem .7rem",
+              background: "#FFFDF2",
+              color: "#3B3420",
+              font: "inherit",
+              marginBottom: ".5rem",
+            }}
+            placeholder="Escribe lo que quieras…"
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              style={{
+                marginTop: ".5rem",
+                padding: ".4rem .8rem",
+                fontSize: ".85rem",
+              }}
+              disabled={ocupado || guardando}
+              onClick={() => ejecutarGuardado()}
+            >
+              Guardar
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

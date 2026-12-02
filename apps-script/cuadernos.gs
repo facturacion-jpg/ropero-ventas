@@ -10,10 +10,7 @@ function getSheet() {
   var sh = ss.getSheetByName(HOJA);
   if (!sh) {
     sh = ss.insertSheet(HOJA);
-    sh.appendRow(["Cuaderno", "Prenda", "PIN", "Ficha (JSON)", "Resumen", "Actualizado"]);
-  } else if (sh.getLastColumn() < 6) {
-    sh.getRange(1, 5).setValue("Resumen");
-    sh.getRange(1, 6).setValue("Actualizado");
+    sh.appendRow(["Cuaderno", "Prenda", "PIN", "Ficha", "Actualizado"]);
   }
   return sh;
 }
@@ -71,17 +68,11 @@ function doPost(e) {
       var r2 = findRow(sh, cuaderno, prenda);
       var now = new Date();
       var jsonStr = JSON.stringify(ficha);
-      var resumen = "";
-      try {
-        var obj = (typeof ficha === "object" && ficha) ? ficha : JSON.parse(jsonStr);
-        resumen = Object.keys(obj).map(function (k) { return k + ": " + obj[k]; }).join(" | ");
-      } catch (e) { resumen = jsonStr; }
       if (r2 === -1) {
-        sh.appendRow([cuaderno, prenda, "", jsonStr, resumen, now]);
+        sh.appendRow([cuaderno, prenda, "", jsonStr, now]);
       } else {
         sh.getRange(r2, 4).setValue(jsonStr);
-        sh.getRange(r2, 5).setValue(resumen);
-        sh.getRange(r2, 6).setValue(now);
+        sh.getRange(r2, 5).setValue(now);
       }
       return json({ ok: true });
     }
