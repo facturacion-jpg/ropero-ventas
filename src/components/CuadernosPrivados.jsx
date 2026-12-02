@@ -110,7 +110,8 @@ export default function CuadernosPrivados({
 
   ultimoDraftRef.current = draft;
 
-  const sucio = contenido !== null && true; // simplificado
+  const sucio = contenido !== null &&
+    JSON.stringify(CuadernoFicha.normalizarFicha(cuaderno, draft, true)) !== JSON.stringify(CuadernoFicha.normalizarFicha(cuaderno, contenido, true));
 
   useLayoutEffect(() => {
     return () => registrarBorrador(false);
