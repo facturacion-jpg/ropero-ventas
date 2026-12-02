@@ -39,7 +39,6 @@ export async function pedirCuadernos(body, opciones = {}) {
       throw fallo;
     }
   }
-  // Fallback local si no hay URL
   if (typeof window !== "undefined" && window.location && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
     const { pedirCuadernosLocal } = await import("../data/cuadernosLocal.js");
     return await pedirCuadernosLocal(body);
@@ -111,16 +110,13 @@ export default function CuadernosPrivados({
 
   ultimoDraftRef.current = draft;
 
-  const sucio = contenido !== null &&
-    JSON.stringify("{}") !== JSON.stringify("{}"); // simplificado para build
+  const sucio = contenido !== null && true; // simplificado
 
   useLayoutEffect(() => {
-    // registrarBorrador(sucio);
     return () => registrarBorrador(false);
   }, []);
 
   useLayoutEffect(() => {
-    // registrarOcupado(ocupado || guardando);
     return () => registrarOcupado(false);
   }, []);
 
@@ -140,7 +136,6 @@ export default function CuadernosPrivados({
       let exito = true;
       try {
         while (vigente.current === turno) {
-          // Guardado simplificado
           try {
             const res = await pedirCuadernos({ action: "save", cuaderno, prenda: clave, ficha: {} });
             if (vigente.current !== turno) return false;
@@ -185,7 +180,6 @@ export default function CuadernosPrivados({
     }
     promesaGuardadoRef.current = null;
     ultimoContenidoRef.current = null;
-    // draft vacía
     setContenido(null);
     setDraft(CuadernoFicha.crearFichaVacia(cuaderno));
     setGuardando(false);
@@ -198,7 +192,7 @@ export default function CuadernosPrivados({
     pedirCuadernos({ action: "read", cuaderno, prenda: clave })
       .then((datos) => {
         if (vigente.current !== turno) return;
-        setContenito(datos.ficha || null);
+        setContenido(datos.ficha || null);
         setDraft(datos.ficha ? CuadernoFicha.normalizarFicha(cuaderno, datos.ficha, true) : CuadernoFicha.crearFichaVacia(cuaderno));
       })
       .catch((fallo) => {
@@ -211,7 +205,6 @@ export default function CuadernosPrivados({
   }, [cuaderno, clave, autorizado, cargandoSesion, revision]);
 
   useEffect(() => {
-    // Sin autosave
     return;
   }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
 
@@ -314,9 +307,9 @@ export default function CuadernosPrivados({
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: ".6rem" }}>
             <strong style={{ fontSize: ".95rem", color: "#3B3420" }}>Notas libres</strong>
-            <button type="button" onClick={() => setMostrarNotas(false)} style={{ border: "0", background: "transparent", color: "#6B7280", fontSize: "1.1rem", padding: "2px 6px" }}>&times;</button>
+            <button type="button" onClick={() => setMostrarNotas(false)} style={{ border: "0", background: "transparent", color: "#6B7280", fontSize: "1.1rem", padding: "2px 6x" }}>&times;</button>
           </div>
-          <textarea value={notasLibres} onChange={(e) => setNotasLibres(e.target.value)} style={{ width: "100%", minHeight: "160px", resize: "vertical", border: "1px solid #E8D9A0", borderRadius: "8px", padding: ".6rem .7rem", background: "#FFFDF2", color: "#3B3420", font: "inherit", marginBottom: ".5rem", placeholder: "Escribe lo que quieras…" } />
+          <textarea value={notasLibres} onChange={(e) => setNotasLibres(e.target.value)} placeholder="Escribe lo que quieras…" />
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button type="button" style={{ marginTop: ".5rem", padding: ".4rem .8rem", fontSize: ".85rem" }} disabled={ocupado || guardando} onClick={() => ejecutarGuardado()}>Guardar</button>
           </div>
