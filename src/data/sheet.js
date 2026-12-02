@@ -1,9 +1,10 @@
 import prendasExcel from "./prendas_excel.json";
 import imagenesExcel from "./imagenes_excel.json";
+import { CUADERNOS_URL, SHEET_ID, SHEET_GID, llamarAppsScript } from "./config.js";
 
-const SHEET_ID = import.meta.env.VITE_SHEET_ID || "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs";
 const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY || "";
-const GIDS = ["1314179527"];
+const GIDS = SHEET_GID.split(",").map((gid) => gid.trim()).filter(Boolean);
+const GIDS_SEGUROS = GIDS.length ? GIDS : ["0"];
 const API_BASE = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
 const RANGO = "A1:Z300";
 
@@ -232,10 +233,43 @@ async function cargarDesdeApi() {
   return datos;
 }
 
+async function cargarDesdeAppsScript() {
+  const datos = await llamarAppsScript({ action: "prendas" });
+  const items = [];
+  const hojas = [];
+
+  for (const hoja of datos.hojas || []) {
+    const nombre = String(hoja?.nombre || "");
+    const valores = normalizarFilasApi(hoja?.valores, 26);
+    if (!valores.length) continue;
+    const encontradas = parseRows(valores, String(hoja?.gid ?? ""), nombre);
+    if (encontradas.length) {
+      hojas.push(nombre);
+      items.push(...encontradas);
+    }
+  }
+
+  return { items, hojas };
+}
+
 export async function cargarPrendasDesdeSheet() {
   const local = (Array.isArray(prendasExcel) ? prendasExcel : []).map(normalizarPrenda);
   const hojasLocales = [...new Set(local.map((p) => p.hoja).filter(Boolean))];
   let errorApi = "";
+
+  // Preferimos Apps Script: lee el libro sin necesidad de hacerlo público
+  // y sin exponer una API key en el navegador.
+  if (CUADERNOS_URL) {
+    try {
+      const app = await cargarDesdeAppsScript();
+      if (app.items.length) {
+        const items = mergeDatos(local, app.items).map(normalizarPrenda);
+        return { items, errors: [], origen: "apps-script", hojas: app.hojas };
+      }
+    } catch (e) {
+      errorApi = `Apps Script: ${e.message || e}`;
+    }
+  }
 
   if (API_KEY && Date.now() >= apiBloqueadaHasta) {
     try {
@@ -255,7 +289,7 @@ export async function cargarPrendasDesdeSheet() {
 
   try {
     const results = await Promise.allSettled(
-      GIDS.map(async (gid) => {
+      GIDS_SEGUROS.map(async (gid) => {
         const res = await fetch(GVIZ(gid), { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status} gid ${gid}`);
         const text = await res.text();
@@ -284,4 +318,4 @@ export async function cargarPrendasDesdeSheet() {
   }
 }
 
-export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?gid=${GIDS[0]}#gid=${GIDS[0]}`;
+export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?gid=${GIDS_SEGUROS[0]}#gid=${GIDS_SEGUROS[0]}`;

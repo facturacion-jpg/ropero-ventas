@@ -1,21 +1,65 @@
 # Ropero de Ventas
 
-Sistema web de catálogo y venta de prendas. Frontend en **React + Vite** con un
-servicio PHP auxiliar para los cuadernos (`public/api/cuadernos.php`).
+Sistema web de catálogo y venta de prendas. Frontend en **React + Vite**.
+Los cuadernos privados se guardan en **Google Sheets** a través de un Web App
+de **Google Apps Script** (`apps-script/cuadernos.gs`).
 
 ## Requisitos
 
 - Node.js 18+
-- PHP 8+ (o XAMPP instalado en `C:/xampp/php/php.exe`)
+- Una hoja de Google Sheets
+- Una cuenta de Google para publicar el Web App de Apps Script
+- PHP 8+ (opcional, solo para desarrollo local con XAMPP)
 
 ## Instalación
 
 ```bash
 npm install
-cp .env.example .env.local   # en Windows: copy .env.example .env.local
+copy .env.example .env.local   # en Windows
 ```
 
-Luego edita `.env.local` con tu API key de Google Sheets y el ID del libro.
+Luego edita `.env.local` si quieres cambiar el libro o la API key.
+
+## Configuración del libro
+
+El libro por defecto ya está configurado en `src/data/config.js`:
+
+- Libro: `1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8`
+- Hoja principal (`gid`): `0`
+
+También puedes cambiarlo en `.env.local`:
+
+```env
+VITE_SHEET_ID=1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8
+VITE_SHEET_GID=0
+```
+
+## Configurar Apps Script (necesario para guardar en la hoja)
+
+1. Abre el libro:
+   https://docs.google.com/spreadsheets/d/1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8/edit
+2. Entra a **Extensiones → Apps Script**.
+3. Pega el contenido de `apps-script/cuadernos.gs`.
+4. Pulsa **Implementar → Nueva implementación → Aplicación web**.
+   - **Ejecutar como:** yo
+   - **Quién tiene acceso:** Cualquier persona
+5. Copia la URL que termina en `/exec`.
+6. Pégala en `public/config.js`:
+
+```js
+window.ROPERO_CONFIG = {
+  cuadernosUrl: "https://script.google.com/macros/s/XXXXXXXX/exec",
+};
+```
+
+7. Haz commit y push a `main` para que GitHub Pages publique el cambio.
+
+La primera vez que abras un cuaderno, el PIN que escribas queda registrado para
+ese cuaderno. Las demás personas deben usar ese mismo PIN.
+
+> Si pegas la URL en `public/config.js` no hace falta recompilar: el archivo se
+> publica tal cual. Si prefieres usar una variable, también existe
+> `VITE_CUADERNOS_URL`.
 
 ## Scripts
 
@@ -28,13 +72,15 @@ Luego edita `.env.local` con tu API key de Google Sheets y el ID del libro.
 ## Estructura
 
 ```
-public/            Archivos estáticos (imágenes de prendas, API PHP)
+public/            Archivos estáticos (imágenes, config.js, API PHP)
 src/
   components/      Componentes React
-  data/            Datos y acceso a Google Sheets
+  data/            Datos, configuración y acceso a Google Sheets
   hooks/           Hooks personalizados
   app.jsx          Componente raíz
   main.jsx         Punto de entrada
+apps-script/
+  cuadernos.gs     Web App que lee y escribe en Google Sheets
 ```
 
 ## Despliegue (GitHub Pages)
@@ -44,8 +90,13 @@ El sitio se publica automáticamente en cada push a `main` mediante
 
 - URL: https://facturacion-jpg.github.io/ropero-ventas/
 - La base de Vite se define con `VITE_BASE_PATH` en el workflow (`/ropero-ventas/`).
-- GitHub Pages solo sirve archivos estáticos: **los cuadernos privados (PIN)
-  necesitan el servicio PHP y solo funcionan en la versión local** con XAMPP.
+
+### Lectura del catálogo
+
+La forma recomendada es mediante el mismo Web App de Apps Script (no necesitas
+hacer público el libro). Si en cambio usas `VITE_GOOGLE_API_KEY`, la hoja debe
+estar compartida como **Cualquier persona con el enlace → Lector**, porque las
+API keys solo acceden a datos públicos.
 
 ## Nota sobre variables de entorno
 

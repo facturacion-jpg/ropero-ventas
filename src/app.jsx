@@ -173,14 +173,18 @@ export default function App() {
       <div className="layout">
         <main className="main">
           <div className="source-bar">
-            <span className={`source-pill ${origen === "sheet" || origen === "api" ? "ok" : ""}`}>
+            <span className={`source-pill ${origen === "sheet" || origen === "api" || origen === "apps-script" || origen === "excel-local" ? "ok" : ""}`}>
               {cargando
                 ? "Cargando Excel..."
-                : origen === "api"
-                  ? `Google Sheets API · ${prendas.length} prendas`
-                  : origen === "sheet"
-                    ? `Conectado al Excel · ${prendas.length} prendas`
-                    : "Datos de ejemplo"}
+                : origen === "apps-script"
+                  ? `Conectado al Excel · ${prendas.length} prendas`
+                  : origen === "api"
+                    ? `Google Sheets API · ${prendas.length} prendas`
+                    : origen === "sheet"
+                      ? `Conectado al Excel · ${prendas.length} prendas`
+                      : origen === "excel-local"
+                        ? `Copia local del Excel · ${prendas.length} prendas`
+                        : "Datos de ejemplo"}
             </span>
             <a className="source-link" href={SHEET_URL} target="_blank" rel="noreferrer">Ver Excel</a>
             {errorCarga && <span className="source-error">No se pudo leer el Excel: {errorCarga}</span>}

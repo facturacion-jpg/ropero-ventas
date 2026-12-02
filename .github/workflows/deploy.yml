@@ -34,6 +34,11 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: /ropero-ventas/
+          VITE_SHEET_ID: 1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8
+          VITE_SHEET_GID: "0"
+          # Opcional: si defines esta variable en GitHub, se usa en lugar de
+          # public/config.js. Si está vacía, manda public/config.js.
+          VITE_CUADERNOS_URL: ${{ vars.VITE_CUADERNOS_URL }}
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5
