@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Check, GripHorizontal, Lock, Save, StickyNote, X } from "lucide-react";
 import CuadernoFicha, { crearFichaVacia, normalizarFicha } from "./CuadernoFicha.jsx";
 import { CUADERNOS_URL, llamarAppsScript } from "../data/config.js";
+import { autorizacionPorPin } from "../data/pines.js";
 
 export const CUADERNOS = [
   ["compras", "Compras"],
@@ -108,7 +109,6 @@ export default function CuadernosPrivados({
   const vigente = useRef(0);
   const ultimoContenidoRef = useRef(null);
   const ultimoDraftRef = useRef(draft);
-  const temporizadorRef = useRef(null);
   const promesaGuardadoRef = useRef(null);
   const nombre = CUADERNOS.find(([id]) => id === cuaderno)?.[1] || "Cuaderno";
   const clave = clavePrenda(prenda);
@@ -132,74 +132,58 @@ export default function CuadernosPrivados({
     return () => registrarOcupado(false);
   }, []);
 
+  // Guarda únicamente cuando el usuario presiona "Guardar". No hay
+  // temporizadores ni reintentos automáticos.
   const ejecutarGuardado = useCallback(() => {
-    if (temporizadorRef.current) {
-      window.clearTimeout(temporizadorRef.current);
-      temporizadorRef.current = null;
-    }
     if (promesaGuardadoRef.current) return promesaGuardadoRef.current;
-    if (ultimoContenidoRef.current === null) return Promise.resolve(true);
+    if (ultimoContenidoRef.current === null) return Promise.resolve(false);
+
+    const ficha = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
+    if (JSON.stringify(ficha) === JSON.stringify(ultimoContenidoRef.current)) {
+      setGuardado(true);
+      return Promise.resolve(true);
+    }
 
     const turno = vigente.current;
+    setGuardando(true);
+    setGuardado(false);
+    setError("");
+
     const tarea = (async () => {
-      setGuardando(true);
-      setGuardado(false);
-      setError("");
-      let exito = true;
       try {
-        // Guarda la ficha real. Si el usuario sigue escribiendo mientras
-        // se envía, el bucle vuelve a guardar la versión más reciente.
-        while (vigente.current === turno) {
-          const ficha = normalizarFicha(cuaderno, ultimoDraftRef.current, true);
-          if (JSON.stringify(ficha) === JSON.stringify(ultimoContenidoRef.current)) break;
-
-          try {
-            await pedirCuadernos({
-              action: "save",
-              cuaderno,
-              prenda: clave,
-              ficha,
-            });
-          } catch (fallo) {
-            exito = false;
-            if (vigente.current === turno) {
-              setError(fallo.message || "Error guardando.");
-            }
-            break;
-          }
-
-          if (vigente.current !== turno) return false;
-          ultimoContenidoRef.current = ficha;
-          setContenido(ficha);
-        }
+        await pedirCuadernos({
+          action: "save",
+          cuaderno,
+          prenda: clave,
+          ficha,
+        });
+        if (vigente.current !== turno) return false;
+        ultimoContenidoRef.current = ficha;
+        setContenido(ficha);
+        setGuardado(true);
+        return true;
       } catch (fallo) {
-        exito = false;
         if (vigente.current === turno) {
           setError(fallo.message || "Error guardando.");
         }
+        return false;
       } finally {
         promesaGuardadoRef.current = null;
-        if (vigente.current === turno) {
-          setGuardando(false);
-          if (exito) setGuardado(true);
-        }
+        if (vigente.current === turno) setGuardando(false);
       }
-      return exito;
     })();
 
     promesaGuardadoRef.current = tarea;
     return tarea;
   }, [cuaderno, clave]);
 
+  // Al cerrar el cuaderno, solo espera un guardado que ya está en curso.
   useEffect(() => {
     if (!registrarFlush) return;
-    const flush = async () => {
-      if (ocupado) return false;
-      return ejecutarGuardado();
-    };
-    registrarFlush(flush);
+    const esperarGuardado = () => promesaGuardadoRef.current || Promise.resolve(true);
+    registrarFlush(esperarGuardado);
     return () => registrarFlush(null);
-  }, [registrarFlush, ejecutarGuardado, ocupado]);
+  }, [registrarFlush]);
 
   // Mantiene informado a Notas para bloquear el cierre con cambios pendientes.
   useEffect(() => {
@@ -209,24 +193,6 @@ export default function CuadernosPrivados({
   useEffect(() => {
     registrarOcupado(ocupado || guardando);
   }, [ocupado, guardando, registrarOcupado]);
-
-  // Guardado automático con un pequeño retraso después de escribir.
-  useEffect(() => {
-    if (!autorizado || contenido === null || !sucio) return;
-    if (temporizadorRef.current) {
-      window.clearTimeout(temporizadorRef.current);
-    }
-    temporizadorRef.current = window.setTimeout(() => {
-      temporizadorRef.current = null;
-      ejecutarGuardado();
-    }, 800);
-    return () => {
-      if (temporizadorRef.current) {
-        window.clearTimeout(temporizadorRef.current);
-        temporizadorRef.current = null;
-      }
-    };
-  }, [autorizado, contenido, sucio, draft, ejecutarGuardado]);
 
   // Posiciona la ventana de notas la primera vez que se abre y la mantiene
   // visible si cambia el tamaño de la pantalla.
@@ -330,10 +296,6 @@ export default function CuadernosPrivados({
 
   useEffect(() => {
     const turno = ++vigente.current;
-    if (temporizadorRef.current) {
-      window.clearTimeout(temporizadorRef.current);
-      temporizadorRef.current = null;
-    }
     promesaGuardadoRef.current = null;
     ultimoContenidoRef.current = null;
     setContenido(null);
@@ -364,35 +326,23 @@ export default function CuadernosPrivados({
     return () => { vigente.current++; };
   }, [cuaderno, clave, autorizado, cargandoSesion, revision]);
 
-  const desbloquear = async (evento) => {
+  // El PIN se valida en el navegador: es instantáneo y no depende de la red.
+  const desbloquear = (evento) => {
     evento.preventDefault();
-    if (!/^\d{4,12}$/.test(pin)) {
-      setError("El PIN debe contener entre 4 y 12 dígitos.");
+    const resultado = autorizacionPorPin(cuaderno, pin);
+    if (!resultado.ok) {
+      setError(resultado.error);
       return;
     }
-    const turno = vigente.current;
-    registrarOcupado(true);
-    setOcupado(true);
     setError("");
-    try {
-      const datos = await pedirCuadernos({ action: "unlock", cuaderno, pin });
-      if (vigente.current !== turno) return;
-      if (!Array.isArray(datos.autorizados) || typeof datos.master !== "boolean") throw new Error("La respuesta de autorización es inválida.");
-      actualizarSesion(datos);
-      setPin("");
-      if (!datos.master && !datos.autorizados.includes(cuaderno)) setError("El cuaderno no quedó autorizado.");
-    } catch (fallo) {
-      if (vigente.current === turno) setError(fallo.message);
-    } finally {
-      if (vigente.current === turno) setOcupado(false);
-    }
+    setPin("");
+    actualizarSesion({
+      autorizados: resultado.autorizados,
+      master: resultado.master,
+    });
   };
 
   const descartar = () => {
-    if (temporizadorRef.current) {
-      window.clearTimeout(temporizadorRef.current);
-      temporizadorRef.current = null;
-    }
     const base = ultimoContenidoRef.current || crearFichaVacia(cuaderno);
     ultimoDraftRef.current = base;
     setDraft(base);
@@ -422,6 +372,7 @@ export default function CuadernosPrivados({
                 <label htmlFor="cuaderno-pin">PIN (4 a 12 dígitos)</label>
                 <input id="cuaderno-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,12}" minLength={4} maxLength={12} required value={pin} onChange={(e) => setPin(e.target.value)} disabled={ocupado} />
                 <button className="action-btn primary" type="submit" disabled={ocupado}>{ocupado ? "Comprobando…" : "Desbloquear"}</button>
+                <small className="private-hint">Cada área usa su PIN. Gerencia y Administradora abren todos.</small>
               </form>
             ) : ocupado && !contenido ? (
               <p className="page-empty" role="status">Cargando ficha…</p>
@@ -443,7 +394,7 @@ export default function CuadernosPrivados({
       </div>
       {autorizado && contenido && <div className="notebook-controls private-controls">
         <span className="autosave-status" role="status">
-          {guardando ? "Guardando…" : sucio ? "Guardando automáticamente…" : guardado ? <><Check size={14} aria-hidden="true" /> Guardado en {CUADERNOS_URL ? "Google Sheets" : "este navegador"}</> : "Guardado automático activo"}
+          {guardando ? "Guardando…" : sucio ? "Cambios sin guardar" : guardado ? <><Check size={14} aria-hidden="true" /> Guardado en {CUADERNOS_URL ? "Google Sheets" : "este navegador"}</> : "Presiona Guardar para guardar los cambios"}
         </span>
         <div className="notebook-controls-right">
           {sucio && <button type="button" className="action-btn" disabled={ocupado || guardando} onClick={descartar}>Descartar</button>}
@@ -482,7 +433,7 @@ export default function CuadernosPrivados({
             <span className="note-float-icon" aria-hidden="true"><StickyNote size={18} /></span>
             <div className="note-float-title">
               <strong>Notas libres</strong>
-              <span>Arrastra esta ventana · se guarda con el cuaderno</span>
+              <span>Arrastra esta ventana · se guarda con el botón Guardar</span>
             </div>
             <GripHorizontal className="note-float-grip" size={18} aria-hidden="true" />
             <button type="button" className="note-float-close" onClick={() => setMostrarNotas(false)} aria-label="Cerrar notas">

@@ -717,6 +717,7 @@ img { display: block; max-width: 100%; }
 .private-unlock p { margin: 0; line-height: 1.5; }
 .private-unlock label { font-weight: 600; font-size: .85rem; }
 .private-unlock input { width: min(240px, 100%); padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #1f2937; }
+.private-hint { font-size: .76rem; color: #7B8798; line-height: 1.4; max-width: 280px; }
 .private-error { margin: 12px 0; color: #a33a3a; font-size: .85rem; line-height: 1.5; }
 .private-controls {
   justify-content: space-between;

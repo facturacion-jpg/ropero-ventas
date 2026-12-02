@@ -27,19 +27,14 @@ export default function Notas({ prenda, cuadernoAbierto, setCuadernoAbierto }) {
     return bloqueo;
   }, []);
 
+  // Al abrir solo se limpia la sesión anterior; no se espera a la red para
+  // mostrar el PIN y entrar al cuaderno.
   useEffect(() => {
     if (!cuadernoAbierto) return;
-    let vigente = true;
-    setCargandoSesion(true);
+    setCargandoSesion(false);
     setErrorSesion("");
-    bloquearSesion()
-      .then(() => {
-        if (vigente) setSesion({ autorizados: [], master: false });
-      })
-      .catch((error) => { if (vigente) setErrorSesion(error.message); })
-      .finally(() => { if (vigente) setCargandoSesion(false); });
-    return () => { vigente = false; };
-  }, [cuadernoAbierto, intentoSesion, bloquearSesion]);
+    setSesion({ autorizados: [], master: false });
+  }, [cuadernoAbierto, intentoSesion]);
 
   useEffect(() => {
     if (cuadernoRef.current && !cuadernoAbierto) {
@@ -104,20 +99,15 @@ export default function Notas({ prenda, cuadernoAbierto, setCuadernoAbierto }) {
     if (saliendo.current) return false;
     saliendo.current = true;
     try {
-      if (flushGuardado.current && borradorPrivado.current) {
-        const ok = await flushGuardado.current();
-        if (ok) return true;
-        return window.confirm("No se pudieron guardar los cambios pendientes. ¿Deseas salir y descartarlos?");
+      // Si el usuario ya presionó Guardar, deja terminar ese guardado.
+      // Nunca guarda por su cuenta.
+      if (flushGuardado.current && ocupadoPrivado.current) {
+        await flushGuardado.current();
       }
-      if (ocupadoPrivado.current) {
-        if (flushGuardado.current) {
-          const ok = await flushGuardado.current();
-          if (ok) return true;
-        }
-        window.alert("Espera a que termine la operación del cuaderno.");
-        return false;
+      if (borradorPrivado.current) {
+        return window.confirm("Hay cambios sin guardar. ¿Deseas salir y descartarlos?");
       }
-      return !borradorPrivado.current || window.confirm("Hay cambios sin guardar. ¿Deseas descartarlos?");
+      return true;
     } finally {
       saliendo.current = false;
     }

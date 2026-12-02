@@ -1,4 +1,5 @@
 import { crearFichaVacia } from "../components/CuadernoFicha.jsx";
+import { autorizacionPorPin } from "./pines.js";
 
 // Almacenamiento local de cuadernos privados para entornos sin PHP (GitHub Pages).
 // Los datos quedan en el navegador del usuario (localStorage).
@@ -6,32 +7,23 @@ import { crearFichaVacia } from "../components/CuadernoFicha.jsx";
 function clave(cuaderno, prenda) {
   return `cuaderno:${cuaderno}:${prenda}`;
 }
-function clavePin(cuaderno) {
-  return `cuaderno_pin:${cuaderno}`;
-}
 
 export async function pedirCuadernosLocal(body) {
   const { action, cuaderno, prenda, pin, ficha } = body || {};
   const a = String(action || "").toLowerCase().trim();
-  console.log("[cuadernosLocal] action:", a, body);
 
   if (a === "unlock") {
-    const guardado = localStorage.getItem(clavePin(cuaderno));
-    if (!guardado) {
-      if (!/^\d{4,12}$/.test(String(pin || ""))) {
-        const e = new Error("PIN inválido.");
-        e.status = 400;
-        throw e;
-      }
-      localStorage.setItem(clavePin(cuaderno), String(pin));
-      return { ok: true, autorizados: [cuaderno], master: true };
-    }
-    if (guardado !== String(pin)) {
-      const e = new Error("PIN incorrecto.");
+    const resultado = autorizacionPorPin(cuaderno, pin);
+    if (!resultado.ok) {
+      const e = new Error(resultado.error);
       e.status = 403;
       throw e;
     }
-    return { ok: true, autorizados: [cuaderno], master: true };
+    return {
+      ok: true,
+      autorizados: resultado.autorizados,
+      master: resultado.master,
+    };
   }
 
   if (a === "read") {
@@ -51,4 +43,3 @@ export async function pedirCuadernosLocal(body) {
   // Acción desconocida: no bloquear la UI.
   return { ok: true };
 }
-

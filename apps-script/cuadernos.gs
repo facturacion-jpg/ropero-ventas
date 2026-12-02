@@ -6,9 +6,27 @@
 //   - Ejecutar como: yo
 //   - Quién tiene acceso: Cualquier persona
 // Luego copia la URL que termina en /exec y pégala en public/config.js.
+//
+// IMPORTANTE: los PIN son fijos. Gerencia (4040) y Estefanía / Administradora
+// (2028) son PIN maestros y abren cualquier cuaderno. Ningún otro PIN puede
+// abrir un cuaderno que no sea el suyo.
 
 const HOJA = "Cuadernos";
 const SHEET_ID = "1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8";
+
+const PINES = {
+  compras: "2123",
+  integracion: "3036",
+  gerencia: "4040",
+  "diseno-gus": "4569",
+  "diseno-samara": "2130",
+  "diseno-yeny": "5236",
+  "diseno-julitza": "0147",
+  "diseno-alex": "7896",
+  administradora: "2028",
+};
+
+const PINES_MAESTROS = ["4040", "2028"];
 
 function getSpreadsheet() {
   return SpreadsheetApp.openById(SHEET_ID);
@@ -25,7 +43,9 @@ function getSheet() {
 }
 
 function findRow(sh, cuaderno, prenda) {
-  var data = sh.getDataRange().getValues();
+  var ultima = sh.getLastRow();
+  if (ultima < 2) return -1;
+  var data = sh.getRange(1, 1, ultima, 2).getValues();
   for (var i = 1; i < data.length; i++) {
     if (String(data[i][0]) === cuaderno && String(data[i][1]) === prenda) {
       return i + 1;
@@ -34,14 +54,18 @@ function findRow(sh, cuaderno, prenda) {
   return -1;
 }
 
-function findPinRow(sh, cuaderno) {
-  var data = sh.getDataRange().getValues();
-  for (var i = 1; i < data.length; i++) {
-    if (String(data[i][0]) === cuaderno && String(data[i][2]) !== "") {
-      return i + 1;
-    }
+function autorizarPin(cuaderno, pin) {
+  var valor = String(pin || "").trim();
+  if (!/^\d{4,12}$/.test(valor)) {
+    return { ok: false, error: "El PIN debe contener entre 4 y 12 dígitos." };
   }
-  return -1;
+  if (PINES_MAESTROS.indexOf(valor) !== -1) {
+    return { ok: true, master: true, autorizados: [cuaderno] };
+  }
+  if (PINES[cuaderno] && PINES[cuaderno] === valor) {
+    return { ok: true, master: false, autorizados: [cuaderno] };
+  }
+  return { ok: false, error: "PIN incorrecto para este cuaderno." };
 }
 
 function doGet() {
@@ -54,10 +78,7 @@ function doGet() {
 }
 
 function doPost(e) {
-  var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
-
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     var action = String(body.action || "").toLowerCase();
     var cuaderno = String(body.cuaderno || "");
@@ -89,23 +110,17 @@ function doPost(e) {
       return json({ ok: true, hojas: hojas });
     }
 
-    var sh = getSheet();
-
     if (action === "unlock") {
-      var row = findPinRow(sh, cuaderno);
-      if (row === -1) {
-        if (!/^\d{4,12}$/.test(pin)) {
-          throw new Error("PIN inválido: deben ser entre 4 y 12 dígitos.");
-        }
-        sh.appendRow([cuaderno, "", pin, "", new Date()]);
-        return json({ ok: true, autorizados: [cuaderno], master: true });
-      }
-      var stored = String(sh.getRange(row, 3).getValue());
-      if (stored !== pin) {
-        return json({ ok: false, error: "PIN incorrecto." });
-      }
-      return json({ ok: true, autorizados: [cuaderno], master: true });
+      var permiso = autorizarPin(cuaderno, pin);
+      if (!permiso.ok) return json({ ok: false, error: permiso.error });
+      return json({
+        ok: true,
+        autorizados: permiso.autorizados,
+        master: permiso.master,
+      });
     }
+
+    var sh = getSheet();
 
     if (action === "read") {
       var r = findRow(sh, cuaderno, prenda);
@@ -131,15 +146,27 @@ function doPost(e) {
         throw new Error("La ficha que llegó está vacía o es inválida.");
       }
 
-      var r2 = findRow(sh, cuaderno, prenda);
-      var now = new Date();
-      var jsonStr = JSON.stringify(ficha);
+      // Solo el guardado necesita bloqueo; así abrir un cuaderno no espera
+      // a otras operaciones.
+      var lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(10000);
+        var r2 = findRow(sh, cuaderno, prenda);
+        var now = new Date();
+        var jsonStr = JSON.stringify(ficha);
 
-      if (r2 === -1) {
-        sh.appendRow([cuaderno, prenda, "", jsonStr, now]);
-      } else {
-        sh.getRange(r2, 4).setValue(jsonStr);
-        sh.getRange(r2, 5).setValue(now);
+        if (r2 === -1) {
+          sh.appendRow([cuaderno, prenda, "", jsonStr, now]);
+        } else {
+          sh.getRange(r2, 4).setValue(jsonStr);
+          sh.getRange(r2, 5).setValue(now);
+        }
+      } finally {
+        try {
+          lock.releaseLock();
+        } catch (ignored) {
+          // El bloqueo pudo no haberse adquirido.
+        }
       }
       return json({ ok: true });
     }
@@ -150,12 +177,6 @@ function doPost(e) {
       ok: false,
       error: String(err && err.message ? err.message : err),
     });
-  } finally {
-    try {
-      lock.releaseLock();
-    } catch (ignored) {
-      // El bloqueo pudo no haberse adquirido.
-    }
   }
 }
 

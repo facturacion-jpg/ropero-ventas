@@ -1,0 +1,40 @@
+// PIN fijo de cada cuaderno. No se registran PIN nuevos: solo estos abren.
+// Gerencia (4040) y Estefanía / Administradora (2028) son PIN maestros:
+// abren cualquier cuaderno, pero ningún otro PIN puede abrir uno ajeno.
+export const PINES_CUADERNOS = {
+  compras: "2123",
+  integracion: "3036",
+  gerencia: "4040",
+  "diseno-gus": "4569",
+  "diseno-samara": "2130",
+  "diseno-yeny": "5236",
+  "diseno-julitza": "0147",
+  "diseno-alex": "7896",
+  administradora: "2028",
+};
+
+export const PINES_MAESTROS = ["4040", "2028"];
+
+// Devuelve la autorización para un cuaderno o un error claro.
+export function autorizacionPorPin(cuaderno, pin) {
+  const valor = String(pin || "").trim();
+  if (!/^\d{4,12}$/.test(valor)) {
+    return {
+      ok: false,
+      error: "El PIN debe contener entre 4 y 12 dígitos.",
+    };
+  }
+
+  if (PINES_MAESTROS.includes(valor)) {
+    return { ok: true, master: true, autorizados: [cuaderno] };
+  }
+
+  if (PINES_CUADERNOS[cuaderno] === valor) {
+    return { ok: true, master: false, autorizados: [cuaderno] };
+  }
+
+  return {
+    ok: false,
+    error: "PIN incorrecto para este cuaderno.",
+  };
+}

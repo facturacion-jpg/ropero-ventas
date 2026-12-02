@@ -54,8 +54,32 @@ window.ROPERO_CONFIG = {
 
 7. Haz commit y push a `main` para que GitHub Pages publique el cambio.
 
-La primera vez que abras un cuaderno, el PIN que escribas queda registrado para
-ese cuaderno. Las demás personas deben usar ese mismo PIN.
+### PIN de cada cuaderno
+
+Los PIN son fijos y no se registran desde la aplicación:
+
+| Cuaderno | PIN |
+| --- | --- |
+| Compras | 2123 |
+| Integración | 3036 |
+| Gerencia | 4040 |
+| Diseño Gustavo | 4569 |
+| Diseño Samara | 2130 |
+| Diseño Yeny | 5236 |
+| Diseño Julitza | 0147 |
+| Diseño Alex | 7896 |
+| Estefanía (Administradora) | 2028 |
+
+**4040 (Gerencia)** y **2028 (Estefanía)** son PIN maestros: abren cualquier
+cuaderno. Los demás PIN solo abren su propio cuaderno.
+
+Los cambios se guardan únicamente al presionar **Guardar**, tanto en la ficha
+como en la ventana de notas. No hay guardado automático.
+
+> Si actualizas `apps-script/cuadernos.gs`, no basta con guardar el archivo:
+> en Apps Script usa **Implementar → Administrar implementaciones → editar
+> (lápiz) → Versión: Nueva versión → Implementar**. Si no, el Web App sigue
+> ejecutando el código anterior.
 
 > Si pegas la URL en `public/config.js` no hace falta recompilar: el archivo se
 > publica tal cual. Si prefieres usar una variable, también existe
