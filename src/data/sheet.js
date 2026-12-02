@@ -186,7 +186,7 @@ function mergeDatos(base, extra) {
   return [...map.values()];
 }
 
-const CACHE_MS = 5 * 60 * 1000;
+const CACHE_MS = 60 * 1000; // 1 minuto para testing - cambiar a 5*60*1000 al poner en producción
 let cacheApi = null;
 let apiBloqueadaHasta = 0;
 
