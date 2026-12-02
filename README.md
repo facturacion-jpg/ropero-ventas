@@ -24,20 +24,20 @@ Luego edita `.env.local` si quieres cambiar el libro o la API key.
 
 El libro por defecto ya está configurado en `src/data/config.js`:
 
-- Libro: `1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8`
-- Hoja principal (`gid`): `0`
+- Libro: `11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs`
+- Hoja principal (`gid`): `10555521`
 
 También puedes cambiarlo en `.env.local`:
 
 ```env
-VITE_SHEET_ID=1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8
+VITE_SHEET_ID=11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs
 VITE_SHEET_GID=0
 ```
 
 ## Configurar Apps Script (necesario para guardar en la hoja)
 
 1. Abre el libro:
-   https://docs.google.com/spreadsheets/d/1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8/edit
+   https://docs.google.com/spreadsheets/d/11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs/edit
 2. Entra a **Extensiones → Apps Script**.
 3. Pega el contenido de `apps-script/cuadernos.gs`.
 4. Pulsa **Implementar → Nueva implementación → Aplicación web**.

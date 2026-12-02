@@ -9,6 +9,6 @@
 window.ROPERO_CONFIG = {
   cuadernosUrl: "",
   // Si algún día cambias de libro, puedes ponerlo aquí:
-  // sheetId: "1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8",
-  // sheetGid: "0",
+  sheetId: "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs",
+  sheetGid: "10555521",
 };

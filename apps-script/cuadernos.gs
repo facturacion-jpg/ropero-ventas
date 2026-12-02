@@ -12,7 +12,7 @@
 // abrir un cuaderno que no sea el suyo.
 
 const HOJA = "Cuadernos";
-const SHEET_ID = "1xCoPpX-q0Bv3-YUYx6yyZIbUvCmejyASfAHYZ50vZd8";
+const SHEET_ID = "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs";
 
 const PINES = {
   compras: "2123",
