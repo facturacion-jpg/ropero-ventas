@@ -266,9 +266,19 @@ export async function cargarPrendasDesdeSheet() {
         const items = mergeDatos(local, app.items).map(normalizarPrenda);
         return { items, errors: [], origen: "apps-script", hojas: app.hojas };
       }
+      errorApi = "Apps Script no devolvió prendas del libro.";
     } catch (e) {
       errorApi = `Apps Script: ${e.message || e}`;
     }
+
+    // Si el libro es privado, la API key y gviz no pueden leerlo. Para no
+    // llenar la consola de errores de CORS, usamos la copia local.
+    return {
+      items: local,
+      errors: [],
+      origen: local.length ? "excel-local" : "local",
+      hojas: hojasLocales,
+    };
   }
 
   if (API_KEY && Date.now() >= apiBloqueadaHasta) {

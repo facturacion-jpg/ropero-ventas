@@ -50,7 +50,10 @@ export async function llamarAppsScript(body, opciones = {}) {
     });
   } catch (fallo) {
     throw new Error(
-      "No se pudo conectar con Apps Script. Revisa la URL y que el Web App esté publicado para 'Cualquier persona'. (" +
+      "No se pudo conectar con Apps Script. Abre la URL del Web App en una ventana privada: " +
+        "debe mostrar un JSON, no la pantalla de inicio de sesión de Google. " +
+        "En Implementar > Administrar implementaciones, pon 'Quién tiene acceso: Cualquier persona' " +
+        "(no 'Cualquier persona con cuenta de Google'). (" +
         (fallo.message || fallo) +
         ")"
     );

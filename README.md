@@ -59,7 +59,36 @@ ese cuaderno. Las demás personas deben usar ese mismo PIN.
 
 > Si pegas la URL en `public/config.js` no hace falta recompilar: el archivo se
 > publica tal cual. Si prefieres usar una variable, también existe
-> `VITE_CUADERNOS_URL`.
+> `VITE_CUADERNOS_URL` (el workflow la lee de la variable de repositorio
+> `VITE_CUADERNOS_URL`).
+
+### Error "CORS policy" o "Failed to fetch"
+
+Síntoma en la consola:
+
+```
+Access to fetch at 'https://script.google.com/macros/s/.../exec' ... blocked by CORS policy
+No 'Access-Control-Allow-Origin' header is present
+```
+
+Casi siempre significa que el Web App **no quedó público**: Google redirige la
+petición a `accounts.google.com` y ahí no hay cabeceras CORS.
+
+1. Abre la URL del Web App (`.../exec`) en una **ventana de incógnito**.
+   - Debe mostrar un JSON parecido a `{"ok":true,"servicio":"Cuadernos..."}`.
+   - Si te pide iniciar sesión, el acceso sigue restringido.
+2. En Apps Script: **Implementar → Administrar implementaciones → editar (lápiz)**.
+   - **Ejecutar como:** yo
+   - **Quién tiene acceso:** **Cualquier persona** (no "Cualquier persona con
+     cuenta de Google")
+   - Pulsa **Implementar** y vuelve a probar el incógnito.
+3. Si tu cuenta es de Google Workspace y la opción "Cualquier persona" no
+   aparece o sigue pidiendo login, el administrador de la organización lo está
+   bloqueando. En ese caso publica el Web App desde una cuenta personal de
+   Gmail, o comparte el libro con esa cuenta.
+
+No uses la URL de "Implementación de prueba" (`/dev`): esa siempre exige sesión.
+Usa la URL que termina en `/exec`.
 
 ## Scripts
 
