@@ -186,7 +186,7 @@ function mergeDatos(base, extra) {
   return [...map.values()];
 }
 
-const CACHE_MS = 60 * 1000; // 1 minuto para testing - cambiar a 5*60*1000 al poner en producción
+const CACHE_MS = 0; // Sin cache: siempre leerá fresh de Google Sheets
 let cacheApi = null;
 let apiBloqueadaHasta = 0;
 
