@@ -16,6 +16,7 @@ const SHEET_ID = "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs";
 
 const PINES = {
   compras: "2123",
+  corte: "6574",
   integracion: "3036",
   gerencia: "4040",
   "diseno-gus": "4569",
@@ -120,7 +121,7 @@ function doPost(e) {
       var ss = getSpreadsheet();
       var hojas = ss.getSheets().map(function (s) {
         var filas = Math.min(s.getLastRow(), 500);
-        var columnas = Math.min(s.getLastColumn(), 20);
+        var columnas = Math.min(s.getLastColumn(), 30);
         var valores =
           filas > 0 && columnas > 0
             ? s.getRange(1, 1, filas, columnas).getValues()

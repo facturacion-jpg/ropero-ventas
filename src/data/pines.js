@@ -4,6 +4,7 @@
 // uno ajeno.
 export const PINES_CUADERNOS = {
   compras: "2123",
+  corte: "6574",
   integracion: "3036",
   gerencia: "4040",
   "diseno-gus": "4569",

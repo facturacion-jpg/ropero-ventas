@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 const CUADERNOS = [
     'compras' => 'Compras',
+    'corte' => 'Corte',
     'integracion' => 'Integración',
     'gerencia' => 'Gerencia',
     'diseno-gus' => 'Diseño Gustavo',
@@ -76,6 +77,9 @@ const ESQUEMAS_FICHAS = [
         'entregadoPlantaNota' => 'text',
     ],
     'compras' => [
+        'observaciones' => 'textarea',
+    ],
+    'corte' => [
         'observaciones' => 'textarea',
     ],
     'diseno-alex' => [
@@ -398,6 +402,13 @@ try {
         $consultar = $db->prepare("SELECT cuaderno, hash FROM pines WHERE cuaderno IN ($placeholders)");
         $consultar->execute($objetivos);
         $hashes = $consultar->fetchAll(PDO::FETCH_KEY_PAIR);
+        // Agrega el PIN de Corte a instalaciones existentes sin tocar sus otros PIN ni datos.
+        if ($cuaderno === 'corte' && !isset($hashes['corte'])) {
+            $hashCorte = password_hash('6574', PASSWORD_DEFAULT);
+            $agregarCorte = $db->prepare('INSERT OR IGNORE INTO pines (cuaderno, hash) VALUES (?, ?)');
+            $agregarCorte->execute(['corte', $hashCorte]);
+            $hashes['corte'] = $hashCorte;
+        }
         foreach ($objetivos as $objetivo) {
             if (!isset($hashes[$objetivo])) {
                 throw new RuntimeException('Los PIN de los cuadernos aún no están configurados.');

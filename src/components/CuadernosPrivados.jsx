@@ -6,6 +6,7 @@ import { autorizacionPorPin } from "../data/pines.js";
 
 export const CUADERNOS = [
   ["compras", "Compras"],
+  ["corte", "Corte"],
   ["integracion", "Integración"],
   ["gerencia", "Gerencia"],
   ["diseno-gus", "Diseño Gustavo"],
@@ -412,7 +413,15 @@ export default function CuadernosPrivados({
                 <small className="private-hint">Cada área usa su PIN. Gerencia y Administradora abren todos.</small>
               </form>
             ) : ocupado && !contenido ? (
-              <p className="page-empty" role="status">Cargando ficha…</p>
+              <>
+                <p className="page-empty" role="status">Cargando datos guardados…</p>
+                <CuadernoFicha
+                  cuaderno={cuaderno}
+                  ficha={draft}
+                  onChange={() => {}}
+                  disabled
+                />
+              </>
             ) : contenido ? (
               <CuadernoFicha
                 cuaderno={cuaderno}

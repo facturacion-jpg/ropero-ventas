@@ -447,6 +447,14 @@ img { display: block; max-width: 100%; }
   --nb-spine-from: #D8ECE5;
   --nb-spine-to: #F5FBF8;
 }
+[data-cuaderno="corte"] {
+  --nb-accent: #8A4F35;
+  --nb-accent-strong: #693A28;
+  --nb-accent-soft: #F8EEE8;
+  --nb-accent-line: #EBD5C8;
+  --nb-spine-from: #F0DED3;
+  --nb-spine-to: #FCF7F3;
+}
 [data-cuaderno="integracion"] {
   --nb-accent: #2F5F93;
   --nb-accent-strong: #21456E;
@@ -934,7 +942,6 @@ img { display: block; max-width: 100%; }
 .ficha-inline-pair .ficha-input:not(.ficha-date) {
   flex: 1 1 160px;
 }
-
 @media (max-width: 700px) {
   .notebook-layout { grid-template-columns: 1fr; gap: 12px; }
   .notebook-menu { flex-direction: row; overflow-x: auto; padding: 2px 2px 6px; }

@@ -78,6 +78,16 @@ export const ESQUEMAS_CUADERNOS = {
     { tipo: "ok_nota", campoOk: "entregadoPlantaOk", campoNota: "entregadoPlantaNota", etiqueta: "ENTREGADO A PLANTA", placeholder: "Fecha o detalle…" },
   ],
   compras: [
+    { tipo: "texto", campo: "nombreTela", etiqueta: "NOMBRE DE LA TELA" },
+    { tipo: "texto", campo: "oc", etiqueta: "OC" },
+    { tipo: "fecha", campo: "fechaEsperada", etiqueta: "FECHA CUANDO LLEGA" },
+    { tipo: "texto", campo: "proveedor", etiqueta: "NOMBRE DE PROVEEDOR" },
+    { tipo: "numero", campo: "metrosPedidos", etiqueta: "METROS PEDIDOS" },
+    { tipo: "numero", campo: "metrosLlegaron", etiqueta: "METROS QUE LLEGARON" },
+    { tipo: "fecha", campo: "fechaLlegada", etiqueta: "FECHA DE LLEGADA" },
+    { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
+  ],
+  corte: [
     { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
   ],
   "diseno-alex": [
@@ -132,10 +142,26 @@ export function esFichaValida(cuaderno, valor) {
 export function normalizarFicha(cuaderno, valor, paraGuardar = false) {
   const base = crearFichaVacia(cuaderno);
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return base;
+  const camposCompraAntiguos = {
+    nombreTela: "tela",
+    oc: "oc",
+    fechaEsperada: "fechaEsperada",
+    proveedor: "proveedor",
+    metrosPedidos: "metrosPedidos",
+    metrosLlegaron: "metrosLlegaron",
+    fechaLlegada: "fechaLlegada",
+  };
+  const comprasAnteriores = cuaderno === "compras" && Array.isArray(valor.pedidosTela)
+    ? valor.pedidosTela.map((pedido) => Object.fromEntries(
+      ["tela", "oc", "fechaEsperada", "proveedor", "metrosPedidos", "metrosLlegaron", "fechaLlegada"]
+        .map((campo) => [campo, typeof pedido?.[campo] === "string" ? pedido[campo] : ""])
+    ))
+    : null;
   // Preservar campos extra (ej. notasLibres)
   for (const k of Object.keys(valor)) {
     if (base[k] === undefined && typeof valor[k] === "string") base[k] = valor[k];
   }
+  if (comprasAnteriores) base.pedidosTela = comprasAnteriores;
   for (const item of camposDeEsquema(cuaderno)) {
     if (item.tipo === "booleano") {
       base[item.campo] = Boolean(valor[item.campo]);
@@ -153,9 +179,24 @@ export function normalizarFicha(cuaderno, valor, paraGuardar = false) {
         base[item.campo] = valor[item.campo];
       }
     } else {
-      const texto = typeof valor[item.campo] === "string" ? valor[item.campo] : "";
+      const campoAnterior = camposCompraAntiguos[item.campo];
+      const texto = typeof valor[item.campo] === "string"
+        ? valor[item.campo]
+        : (comprasAnteriores?.[0]?.[campoAnterior] || "");
       base[item.campo] = paraGuardar ? texto.trim() : texto;
     }
+  }
+  if (comprasAnteriores?.length && paraGuardar) {
+    base.pedidosTela[0] = {
+      ...base.pedidosTela[0],
+      tela: base.nombreTela,
+      oc: base.oc,
+      fechaEsperada: base.fechaEsperada,
+      proveedor: base.proveedor,
+      metrosPedidos: base.metrosPedidos,
+      metrosLlegaron: base.metrosLlegaron,
+      fechaLlegada: base.fechaLlegada,
+    };
   }
   return base;
 }
@@ -257,6 +298,20 @@ export default function CuadernoFicha({ cuaderno, ficha, onChange, disabled }) {
         />
       );
     }
+    if (item.tipo === "numero") {
+      return (
+        <input
+          id={idControl}
+          type="number"
+          min="0"
+          step="0.01"
+          className="ficha-input"
+          value={ficha[item.campo] || ""}
+          onChange={(e) => actualizar(item.campo, e.target.value)}
+          disabled={disabled}
+        />
+      );
+    }
     if (item.tipo === "fecha_ok") {
       return (
         <div className="ficha-inline-pair">
@@ -319,7 +374,7 @@ export default function CuadernoFicha({ cuaderno, ficha, onChange, disabled }) {
               {bloque.items.map((item) => {
                 const key = item.campo || item.campoFecha || item.campoNota;
                 const labelFor =
-                  item.tipo === "fecha" || item.tipo === "texto" || item.tipo === "fecha_ok" || item.tipo === "ok_nota"
+                  item.tipo === "fecha" || item.tipo === "texto" || item.tipo === "numero" || item.tipo === "fecha_ok" || item.tipo === "ok_nota"
                     ? `ficha-${cuaderno}-${key}`
                     : undefined;
                 return (

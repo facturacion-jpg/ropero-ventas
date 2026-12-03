@@ -61,6 +61,7 @@ Los PIN son fijos y no se registran desde la aplicación:
 | Cuaderno | PIN |
 | --- | --- |
 | Compras | 2123 |
+| Corte | 6574 |
 | Integración | 3036 |
 | Gerencia | 4040 |
 | Diseño Gustavo | 4569 |
