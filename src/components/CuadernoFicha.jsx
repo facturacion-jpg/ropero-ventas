@@ -83,6 +83,9 @@ export const ESQUEMAS_CUADERNOS = {
   "diseno-alex": [
     { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
   ],
+  analista: [
+    { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
+  ],
 };
 
 function camposDeEsquema(cuaderno) {

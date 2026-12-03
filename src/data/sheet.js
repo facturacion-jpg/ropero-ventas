@@ -186,6 +186,58 @@ function mergeDatos(base, extra) {
   return [...map.values()];
 }
 
+// Copia local del Excel. Se muestra de inmediato al abrir la aplicación para
+// que el catálogo esté disponible sin esperar la respuesta de Google Sheets.
+const LOCAL = (Array.isArray(prendasExcel) ? prendasExcel : []).map(normalizarPrenda);
+const HOJAS_LOCALES = [...new Set(LOCAL.map((p) => p.hoja).filter(Boolean))];
+
+// Último catálogo completo leído de Google Sheets. Se guarda en el navegador
+// para que las siguientes entradas muestren todas las prendas al instante.
+const CACHE_CATALOGO = "ropero-catalogo-v1";
+
+function leerCatalogoCache() {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const crudo = localStorage.getItem(CACHE_CATALOGO);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo);
+    if (!datos || !Array.isArray(datos.items) || !datos.items.length) return null;
+    return {
+      items: datos.items,
+      hojas: Array.isArray(datos.hojas) ? datos.hojas : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function guardarCatalogoCache(items, hojas) {
+  try {
+    if (typeof localStorage === "undefined" || !Array.isArray(items) || !items.length) return;
+    localStorage.setItem(
+      CACHE_CATALOGO,
+      JSON.stringify({ items, hojas: Array.isArray(hojas) ? hojas : [], at: Date.now() })
+    );
+  } catch {
+    // El navegador puede tener el almacenamiento bloqueado o lleno.
+  }
+}
+
+const CACHE_INICIAL = leerCatalogoCache();
+const INICIALES = CACHE_INICIAL ? CACHE_INICIAL.items : LOCAL;
+const HOJAS_INICIALES =
+  CACHE_INICIAL && CACHE_INICIAL.hojas.length ? CACHE_INICIAL.hojas : HOJAS_LOCALES;
+
+export const HAY_COPIA_LOCAL = INICIALES.length > 0;
+
+export function prendasLocales() {
+  return INICIALES.map((p) => ({ ...p, nota: Array.isArray(p.nota) ? [...p.nota] : [] }));
+}
+
+export function hojasLocales() {
+  return [...HOJAS_INICIALES];
+}
+
 const CACHE_MS = 0; // Sin cache: siempre leerá fresh de Google Sheets
 let cacheApi = null;
 let apiBloqueadaHasta = 0;
@@ -252,9 +304,9 @@ async function cargarDesdeAppsScript() {
   return { items, hojas };
 }
 
-export async function cargarPrendasDesdeSheet() {
-  const local = (Array.isArray(prendasExcel) ? prendasExcel : []).map(normalizarPrenda);
-  const hojasLocales = [...new Set(local.map((p) => p.hoja).filter(Boolean))];
+async function cargarPrendasDesdeSheetInterno() {
+  const local = LOCAL;
+  const hojasLocales = HOJAS_LOCALES;
   let errorApi = "";
 
   // Preferimos Apps Script: lee el libro sin necesidad de hacerlo público
@@ -326,6 +378,18 @@ export async function cargarPrendasDesdeSheet() {
       hojas: hojasLocales,
     };
   }
+}
+
+export async function cargarPrendasDesdeSheet() {
+  const resultado = await cargarPrendasDesdeSheetInterno();
+  if (
+    resultado &&
+    resultado.items?.length &&
+    (resultado.origen === "apps-script" || resultado.origen === "api")
+  ) {
+    guardarCatalogoCache(resultado.items, resultado.hojas);
+  }
+  return resultado;
 }
 
 export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?gid=${GIDS_SEGUROS[0]}#gid=${GIDS_SEGUROS[0]}`;

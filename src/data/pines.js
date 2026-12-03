@@ -1,6 +1,7 @@
 // PIN fijo de cada cuaderno. No se registran PIN nuevos: solo estos abren.
-// Gerencia (4040) y Estefanía / Administradora (2028) son PIN maestros:
-// abren cualquier cuaderno, pero ningún otro PIN puede abrir uno ajeno.
+// Gerencia (4040), Estefanía / Administradora (2028) y Analista (8520) son
+// PIN maestros: abren cualquier cuaderno, pero ningún otro PIN puede abrir
+// uno ajeno.
 export const PINES_CUADERNOS = {
   compras: "2123",
   integracion: "3036",
@@ -11,9 +12,10 @@ export const PINES_CUADERNOS = {
   "diseno-julitza": "0147",
   "diseno-alex": "7896",
   administradora: "2028",
+  analista: "8520",
 };
 
-export const PINES_MAESTROS = ["4040", "2028"];
+export const PINES_MAESTROS = ["4040", "2028", "8520"];
 
 // Devuelve la autorización para un cuaderno o un error claro.
 export function autorizacionPorPin(cuaderno, pin) {

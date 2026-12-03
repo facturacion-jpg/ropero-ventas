@@ -13,6 +13,7 @@ export const CUADERNOS = [
   ["diseno-yeny", "Diseño Yeny"],
   ["diseno-julitza", "Diseño Julitza"],
   ["diseno-alex", "Diseño Alex"],
+  ["analista", "Analista"],
   ["administradora", "Estefania (Administradora)"],
 ];
 
@@ -29,6 +30,31 @@ function limitarPosicionNota(x, y, ancho, alto) {
     x: Math.min(Math.max(margen, x), maxX),
     y: Math.min(Math.max(margen, y), maxY),
   };
+}
+
+// Guarda una copia local de la última ficha leída. Así el cuaderno muestra su
+// contenido al instante mientras Google Sheets confirma los datos.
+const CACHE_FICHA = "ropero-cuaderno-ficha:";
+
+function leerFichaCache(cuaderno, clave) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const crudo = localStorage.getItem(`${CACHE_FICHA}${cuaderno}:${clave}`);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo);
+    return datos && typeof datos === "object" && !Array.isArray(datos) ? datos : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarFichaCache(cuaderno, clave, ficha) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(`${CACHE_FICHA}${cuaderno}:${clave}`, JSON.stringify(ficha));
+  } catch {
+    // El navegador puede tener el almacenamiento bloqueado o lleno.
+  }
 }
 
 export async function pedirCuadernos(body, opciones = {}) {
@@ -160,6 +186,7 @@ export default function CuadernosPrivados({
         if (vigente.current !== turno) return false;
         ultimoContenidoRef.current = ficha;
         setContenido(ficha);
+        guardarFichaCache(cuaderno, clave, ficha);
         setGuardado(true);
         return true;
       } catch (fallo) {
@@ -307,6 +334,15 @@ export default function CuadernosPrivados({
     setPin("");
     setOcupado(false);
     if (!autorizado || cargandoSesion) return () => { vigente.current++; };
+    // Muestra de inmediato la última copia guardada en este navegador.
+    const cache = leerFichaCache(cuaderno, clave);
+    if (cache) {
+      const fichaCache = normalizarFicha(cuaderno, cache, true);
+      ultimoContenidoRef.current = fichaCache;
+      setContenido(fichaCache);
+      setDraft(fichaCache);
+      setNotasLibres(typeof fichaCache.notasLibres === "string" ? fichaCache.notasLibres : "");
+    }
     setOcupado(true);
     pedirCuadernos({ action: "read", cuaderno, prenda: clave })
       .then((datos) => {
@@ -316,6 +352,7 @@ export default function CuadernosPrivados({
         setContenido(ficha);
         setDraft(ficha);
         setNotasLibres(typeof ficha.notasLibres === "string" ? ficha.notasLibres : "");
+        guardarFichaCache(cuaderno, clave, ficha);
       })
       .catch((fallo) => {
         if (vigente.current !== turno) return;
@@ -394,7 +431,7 @@ export default function CuadernosPrivados({
       </div>
       {autorizado && contenido && <div className="notebook-controls private-controls">
         <span className="autosave-status" role="status">
-          {guardando ? "Guardando…" : sucio ? "Cambios sin guardar" : guardado ? <><Check size={14} aria-hidden="true" /> Guardado en {CUADERNOS_URL ? "Google Sheets" : "este navegador"}</> : "Presiona Guardar para guardar los cambios"}
+          {ocupado ? "Actualizando…" : guardando ? "Guardando…" : sucio ? "Cambios sin guardar" : guardado ? <><Check size={14} aria-hidden="true" /> Guardado en {CUADERNOS_URL ? "Google Sheets" : "este navegador"}</> : "Presiona Guardar para guardar los cambios"}
         </span>
         <div className="notebook-controls-right">
           {sucio && <button type="button" className="action-btn" disabled={ocupado || guardando} onClick={descartar}>Descartar</button>}
@@ -452,6 +489,7 @@ export default function CuadernosPrivados({
             }}
             placeholder="Escribe aquí tus notas…"
             aria-label="Notas libres de la prenda"
+            disabled={ocupado}
           />
           <div className="note-float-actions">
             <span className="note-float-meta">

@@ -7,9 +7,9 @@
 //   - Quién tiene acceso: Cualquier persona
 // Luego copia la URL que termina en /exec y pégala en public/config.js.
 //
-// IMPORTANTE: los PIN son fijos. Gerencia (4040) y Estefanía / Administradora
-// (2028) son PIN maestros y abren cualquier cuaderno. Ningún otro PIN puede
-// abrir un cuaderno que no sea el suyo.
+// IMPORTANTE: los PIN son fijos. Gerencia (4040), Estefanía / Administradora
+// (2028) y Analista (8520) son PIN maestros y abren cualquier cuaderno.
+// Ningún otro PIN puede abrir un cuaderno que no sea el suyo.
 
 const HOJA = "Cuadernos";
 const SHEET_ID = "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs";
@@ -94,10 +94,33 @@ function doPost(e) {
 
     // Lectura del libro para el catálogo (no necesita PIN).
     if (action === "prendas") {
+      // Caché opcional: evita volver a leer las 33 hojas en cada consulta.
+      // Si algo falla, se sigue leyendo el libro con normalidad.
+      var cache = null;
+      try {
+        cache = CacheService.getScriptCache();
+      } catch (ignorado) {
+        cache = null;
+      }
+      var claveCache = "prendas_v1";
+      if (cache) {
+        try {
+          var guardado = cache.get(claveCache);
+          if (guardado) {
+            var descomprimido = Utilities.ungzip(
+              Utilities.newBlob(Utilities.base64Decode(guardado))
+            );
+            return json(JSON.parse(descomprimido.getDataAsString()));
+          }
+        } catch (ignorado2) {
+          // Caché dañada o vencida: se vuelve a leer el libro.
+        }
+      }
+
       var ss = getSpreadsheet();
       var hojas = ss.getSheets().map(function (s) {
         var filas = Math.min(s.getLastRow(), 500);
-        var columnas = Math.min(s.getLastColumn(), 30);
+        var columnas = Math.min(s.getLastColumn(), 20);
         var valores =
           filas > 0 && columnas > 0
             ? s.getRange(1, 1, filas, columnas).getValues()
@@ -108,7 +131,22 @@ function doPost(e) {
           valores: valores,
         };
       });
-      return json({ ok: true, hojas: hojas });
+      var respuesta = { ok: true, hojas: hojas };
+      if (cache) {
+        try {
+          var comprimido = Utilities.gzip(
+            Utilities.newBlob(JSON.stringify(respuesta), "application/json")
+          );
+          cache.put(
+            claveCache,
+            Utilities.base64Encode(comprimido.getBytes()),
+            120
+          );
+        } catch (ignorado3) {
+          // La caché es opcional: si falla, igual devolvemos los datos.
+        }
+      }
+      return json(respuesta);
     }
 
     if (action === "unlock") {

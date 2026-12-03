@@ -11,10 +11,11 @@ const CUADERNOS = [
     'diseno-yeny' => 'Diseño Yeny',
     'diseno-julitza' => 'Diseño Julitza',
     'diseno-alex' => 'Diseño Alex',
+    'analista' => 'Analista',
     'administradora' => 'Estefania (Administradora)',
 ];
 
-const CUADERNOS_MAESTROS = ['administradora', 'gerencia'];
+const CUADERNOS_MAESTROS = ['analista', 'administradora', 'gerencia'];
 
 const ESQUEMAS_FICHAS = [
     'administradora' => [
@@ -78,6 +79,9 @@ const ESQUEMAS_FICHAS = [
         'observaciones' => 'textarea',
     ],
     'diseno-alex' => [
+        'observaciones' => 'textarea',
+    ],
+    'analista' => [
         'observaciones' => 'textarea',
     ],
 ];

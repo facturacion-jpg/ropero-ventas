@@ -5,19 +5,27 @@ import Referencias from "./components/referencias.jsx";
 import Notas from "./components/notas.jsx";
 import Ropero from "./components/Ropero.jsx";
 import { prendas as prendasIniciales } from "./data/prendas.js";
-import { cargarPrendasDesdeSheet, SHEET_URL } from "./data/sheet.js";
+import {
+  cargarPrendasDesdeSheet,
+  hojasLocales,
+  HAY_COPIA_LOCAL,
+  prendasLocales,
+  SHEET_URL,
+} from "./data/sheet.js";
 
 export default function App() {
   const [busqueda, setBusqueda] = useState("");
   const [indice, setIndice] = useState(0);
-  const [prendas, setPrendas] = useState(prendasIniciales);
-  const [hojas, setHojas] = useState([]);
+  const [prendas, setPrendas] = useState(() =>
+    HAY_COPIA_LOCAL ? prendasLocales() : prendasIniciales
+  );
+  const [hojas, setHojas] = useState(hojasLocales);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
   const [roperoAbierto, setRoperoAbierto] = useState(false);
   const [pausaHasta, setPausaHasta] = useState(0);
   const [segundosPausa, setSegundosPausa] = useState(0);
-  const [cargando, setCargando] = useState(true);
-  const [origen, setOrigen] = useState("local");
+  const [cargando, setCargando] = useState(false);
+  const [origen, setOrigen] = useState(HAY_COPIA_LOCAL ? "excel-local" : "local");
   const [errorCarga, setErrorCarga] = useState("");
   const cuadernoAbiertoRef = useRef(cuadernoAbierto);
   const [tema, setTema] = useState(() => {
@@ -70,9 +78,9 @@ export default function App() {
 
   useEffect(() => {
     let vivo = true;
-    const cargar = async (silencioso = false) => {
+    const cargar = async (silencioso = false, mostrarCargando = !silencioso) => {
       try {
-        if (!silencioso) setCargando(true);
+        if (mostrarCargando) setCargando(true);
         const { items, errors, origen: origenDatos, hojas: hojasDatos } = await cargarPrendasDesdeSheet();
         if (!vivo) return;
         if (hojasDatos?.length) setHojas(hojasDatos);
@@ -99,11 +107,13 @@ export default function App() {
       } catch (e) {
         if (vivo && !silencioso) setErrorCarga(String(e.message || e));
       } finally {
-        if (vivo && !silencioso) setCargando(false);
+        if (vivo && mostrarCargando) setCargando(false);
       }
     };
 
-    cargar(false);
+    // La copia local ya está en pantalla: la actualización con Google Sheets
+    // se hace en segundo plano para no hacer esperar al usuario.
+    cargar(false, !HAY_COPIA_LOCAL);
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible" && !cuadernoAbiertoRef.current) {
         cargar(true);

@@ -69,9 +69,10 @@ Los PIN son fijos y no se registran desde la aplicación:
 | Diseño Julitza | 0147 |
 | Diseño Alex | 7896 |
 | Estefanía (Administradora) | 2028 |
+| Analista | 8520 |
 
-**4040 (Gerencia)** y **2028 (Estefanía)** son PIN maestros: abren cualquier
-cuaderno. Los demás PIN solo abren su propio cuaderno.
+**4040 (Gerencia)**, **2028 (Estefanía)** y **8520 (Analista)** son PIN
+maestros: abren cualquier cuaderno. Los demás PIN solo abren su propio cuaderno.
 
 Los cambios se guardan únicamente al presionar **Guardar**, tanto en la ficha
 como en la ventana de notas. No hay guardado automático.

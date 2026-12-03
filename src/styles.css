@@ -511,6 +511,14 @@ img { display: block; max-width: 100%; }
   --nb-spine-from: #E4E9D0;
   --nb-spine-to: #FBFCF5;
 }
+[data-cuaderno="analista"] {
+  --nb-accent: #2D7A78;
+  --nb-accent-strong: #1F5C5B;
+  --nb-accent-soft: #E8F5F4;
+  --nb-accent-line: #CDE7E4;
+  --nb-spine-from: #D6EEEB;
+  --nb-spine-to: #F4FBFA;
+}
 
 /* Cuaderno */
 .notebook-overlay { background: rgba(25, 35, 52, 0.35); backdrop-filter: blur(2px); }
