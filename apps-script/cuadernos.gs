@@ -24,9 +24,10 @@ const PINES = {
   "diseno-julitza": "0147",
   "diseno-alex": "7896",
   administradora: "2028",
+  analista: "8520",
 };
 
-const PINES_MAESTROS = ["4040", "2028"];
+const PINES_MAESTROS = ["4040", "2028", "8520"];
 
 function getSpreadsheet() {
   return SpreadsheetApp.openById(SHEET_ID);
