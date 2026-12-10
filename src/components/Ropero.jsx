@@ -79,7 +79,6 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
   }, [abierto]);
 
   const itemsHoja = useMemo(() => grupos.find((g) => g.hoja === hojaActiva)?.items || [], [grupos, hojaActiva]);
-  const visibles = itemsHoja.slice(0, 6);
   const qHoja = filtroHoja.trim().toLowerCase();
   const gruposVisibles = useMemo(() => {
     if (!qHoja) return grupos;
@@ -137,13 +136,13 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
           </div>
 
           <div className="ropero-grid">
-            {visibles.map((p, i) => {
+            {itemsHoja.map((p, i) => {
               const esActual = seleccionada && (seleccionada.id || seleccionada.referencia) === (p.id || p.referencia);
               return (
                 <button
                   type="button"
                   className={`ropero-cell ropero-cell-btn ${esActual ? "selected" : ""}`}
-                  key={p.id || i}
+                  key={p.id || `${p.referencia || "prenda"}-${i}`}
                   onClick={() => onSeleccionar?.(p)}
                   title={`Ver "${p.prenda}" en el carrusel`}
                 >
@@ -155,7 +154,7 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
                     </span>
                   </div>
                   <div className="ropero-cell-imgwrap">
-                    {p.imagen && <img src={p.imagen} alt={p.prenda} className="ropero-cell-img" referrerPolicy="no-referrer" />}
+                    {p.imagen && <img src={p.imagen} alt={p.prenda} className="ropero-cell-img" referrerPolicy="no-referrer" loading="lazy" />}
                     <span className="ropero-cell-play"><Play size={16} fill="currentColor" /></span>
                   </div>
                   <div className="ropero-cell-body">
@@ -165,9 +164,9 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
                 </button>
               );
             })}
-            {Array.from({ length: Math.max(0, 6 - visibles.length) }).map((_, i) => (
-              <div className="ropero-cell empty" key={`e-${i}`}><div className="ropero-cell-empty">Vacío</div></div>
-            ))}
+            {!itemsHoja.length && (
+              <div className="ropero-cell empty"><div className="ropero-cell-empty">Esta plantilla no tiene prendas</div></div>
+            )}
           </div>
         </div>
       </div>
