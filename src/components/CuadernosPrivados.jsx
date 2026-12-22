@@ -8,6 +8,7 @@ export const CUADERNOS = [
   ["compras", "Compras"],
   ["corte", "Corte"],
   ["integracion", "Integración"],
+  ["costos", "Costos"],
   ["gerencia", "Gerencia"],
   ["diseno-gus", "Diseño Gustavo"],
   ["diseno-samara", "Diseño Samara"],
@@ -410,7 +411,7 @@ export default function CuadernosPrivados({
                 <label htmlFor="cuaderno-pin">PIN (4 a 12 dígitos)</label>
                 <input id="cuaderno-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,12}" minLength={4} maxLength={12} required value={pin} onChange={(e) => setPin(e.target.value)} disabled={ocupado} />
                 <button className="action-btn primary" type="submit" disabled={ocupado}>{ocupado ? "Comprobando…" : "Desbloquear"}</button>
-                <small className="private-hint">Cada área usa su PIN. Gerencia y Administradora abren todos.</small>
+                <small className="private-hint">Cada área usa su PIN. Gerencia, Administradora y Analista abren todos.</small>
               </form>
             ) : ocupado && !contenido ? (
               <>

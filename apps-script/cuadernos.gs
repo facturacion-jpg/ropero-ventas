@@ -35,6 +35,7 @@ const PINES = {
   "diseno-alex": "7896",
   administradora: "2028",
   analista: "8520",
+  costos: "5247",
 };
 
 const PINES_MAESTROS = ["4040", "2028", "8520"];

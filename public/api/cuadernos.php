@@ -14,6 +14,7 @@ const CUADERNOS = [
     'diseno-alex' => 'Diseño Alex',
     'analista' => 'Analista',
     'administradora' => 'Estefania (Administradora)',
+    'costos' => 'Costos',
 ];
 
 const CUADERNOS_MAESTROS = ['analista', 'administradora', 'gerencia'];
@@ -86,6 +87,9 @@ const ESQUEMAS_FICHAS = [
         'observaciones' => 'textarea',
     ],
     'analista' => [
+        'observaciones' => 'textarea',
+    ],
+    'costos' => [
         'observaciones' => 'textarea',
     ],
 ];
@@ -408,6 +412,13 @@ try {
             $agregarCorte = $db->prepare('INSERT OR IGNORE INTO pines (cuaderno, hash) VALUES (?, ?)');
             $agregarCorte->execute(['corte', $hashCorte]);
             $hashes['corte'] = $hashCorte;
+        }
+        // Lo mismo para el nuevo cuaderno de Costos (5247).
+        if ($cuaderno === 'costos' && !isset($hashes['costos'])) {
+            $hashCostos = password_hash('5247', PASSWORD_DEFAULT);
+            $agregarCostos = $db->prepare('INSERT OR IGNORE INTO pines (cuaderno, hash) VALUES (?, ?)');
+            $agregarCostos->execute(['costos', $hashCostos]);
+            $hashes['costos'] = $hashCostos;
         }
         foreach ($objetivos as $objetivo) {
             if (!isset($hashes[$objetivo])) {

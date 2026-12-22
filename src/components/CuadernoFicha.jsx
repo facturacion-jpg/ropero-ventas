@@ -96,6 +96,9 @@ export const ESQUEMAS_CUADERNOS = {
   analista: [
     { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
   ],
+  costos: [
+    { tipo: "textarea", campo: "observaciones", etiqueta: "OBSERVACIONES:", placeholder: "Escribe observaciones de esta prenda…" },
+  ],
 };
 
 function camposDeEsquema(cuaderno) {
@@ -402,7 +405,7 @@ export default function CuadernoFicha({ cuaderno, ficha, onChange, disabled }) {
             <textarea
               id={idArea}
               className="julitza-textarea"
-              rows={item.rows || 4}
+              rows={item.rows || 3}
               maxLength={10000}
               value={ficha[item.campo] || ""}
               onChange={(e) => actualizar(item.campo, e.target.value)}

@@ -14,9 +14,20 @@ export const PINES_CUADERNOS = {
   "diseno-alex": "7896",
   administradora: "2028",
   analista: "8520",
+  costos: "5247",
 };
 
 export const PINES_MAESTROS = ["4040", "2028", "8520"];
+
+// PINs que permiten ver los precios del carrusel.
+// Dalia (0278) solo desbloquea precios: NO abre cuadernos.
+export const PINES_PRECIO = {
+  administradora: PINES_CUADERNOS.administradora,
+  gerencia: PINES_CUADERNOS.gerencia,
+  analista: PINES_CUADERNOS.analista,
+  costos: PINES_CUADERNOS.costos,
+  dalia: "0278",
+};
 
 // Devuelve la autorización para un cuaderno o un error claro.
 export function autorizacionPorPin(cuaderno, pin) {
@@ -40,4 +51,17 @@ export function autorizacionPorPin(cuaderno, pin) {
     ok: false,
     error: "PIN incorrecto para este cuaderno.",
   };
+}
+
+// Devuelve la autorización para ver precios o un error claro.
+export function autorizacionPrecio(pin) {
+  const valor = String(pin || "").trim();
+  if (!/^\d{4,12}$/.test(valor)) {
+    return { ok: false, error: "El PIN debe contener entre 4 y 12 dígitos." };
+  }
+  const usuario = Object.keys(PINES_PRECIO).find((clave) => PINES_PRECIO[clave] === valor);
+  if (!usuario) {
+    return { ok: false, error: "PIN incorrecto." };
+  }
+  return { ok: true, usuario };
 }

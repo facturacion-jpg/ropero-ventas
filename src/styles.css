@@ -374,6 +374,36 @@ img { display: block; max-width: 100%; }
 .spec-row:last-child { border-bottom: 0; }
 .spec-label { color: #64748B; font-size: 0.82rem; }
 .spec-value { color: #1F2937; font-weight: 500; font-size: 0.84rem; word-break: break-word; }
+.spec-value.spec-oculto { letter-spacing: 0.18em; color: #94A3B8; }
+
+/* Candado del precio: se revela con el PIN autorizado */
+.precio-candado {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.precio-candado .action-btn { padding: 7px 12px; font-size: 0.8rem; }
+.precio-pin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #64748B;
+}
+.precio-pin-form input {
+  width: 8.5rem;
+  padding: 7px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  background: var(--card);
+  color: var(--text);
+}
+.precio-pin-form input:focus { outline: 2px solid #2563EB33; border-color: #2563EB; }
+.precio-candado .private-error { flex-basis: 100%; font-size: 0.8rem; }
 
 /* Notas */
 .notes-card {
@@ -527,6 +557,14 @@ img { display: block; max-width: 100%; }
   --nb-spine-from: #D6EEEB;
   --nb-spine-to: #F4FBFA;
 }
+[data-cuaderno="costos"] {
+  --nb-accent: #7A5C2D;
+  --nb-accent-strong: #5C441F;
+  --nb-accent-soft: #F5F0E8;
+  --nb-accent-line: #E7DCCD;
+  --nb-spine-from: #EEE5D6;
+  --nb-spine-to: #FBFAF4;
+}
 
 /* Cuaderno */
 .notebook-overlay { background: rgba(25, 35, 52, 0.35); backdrop-filter: blur(2px); }
@@ -604,7 +642,35 @@ img { display: block; max-width: 100%; }
 .notebook-editor .note-edit-row input { background: rgba(255,255,255,.72); }
 
 /* Menú de cuadernos */
-.notebook-modal { width: min(980px, 100%); max-height: calc(100dvh - 40px); overflow: auto; }
+.notebook-modal {
+  width: min(980px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+}
+.notebook-top { flex: 0 0 auto; margin-bottom: 12px; }
+.notebook-layout {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.notebook-menu { overflow-y: auto; min-height: 0; gap: 3px; }
+.notebook-menu-button { padding: 7px 10px 7px 24px; font-size: .8rem; }
+.notebook-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+/* La página ocupa todo el alto/ancho disponible del cuaderno (como el marco). */
+.notebook-content > section { display: flex; flex-direction: column; min-height: 100%; }
+.notebook-book { padding: 14px 16px 14px 58px; min-height: 220px; flex: 1 1 auto; display: flex; flex-direction: column; }
+.notebook-page { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; }
+.page-lines { min-height: 160px; flex: 1 1 auto; }
+.julitza-sheet { padding-top: 8px; gap: 10px; }
+.julitza-row { padding: 6px 10px; }
+.julitza-textarea { min-height: 56px; }
+.private-unlock { padding: 12px 0; }
+.notebook-controls { margin-top: 10px; }
 
 /* Ventana flotante de notas (arrastrable) */
 .note-float {
@@ -943,12 +1009,26 @@ img { display: block; max-width: 100%; }
   flex: 1 1 160px;
 }
 @media (max-width: 700px) {
-  .notebook-layout { grid-template-columns: 1fr; gap: 12px; }
+  .notebook-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
   .notebook-menu { flex-direction: row; overflow-x: auto; padding: 2px 2px 6px; }
   .notebook-menu-button { width: auto; flex: 0 0 auto; white-space: nowrap; }
   .notebook-modal { max-height: calc(100dvh - 24px); }
   .julitza-row { grid-template-columns: 1fr; gap: 7px; }
 }
+
+/* Ajuste fino del cuaderno: todo compacto para que se vean los 12 cuadernos
+   completos (incluida Estefanía) sin tener que desplazarse. Va al final para
+   no ser anulado por las reglas base. */
+.notebook-layout { align-items: stretch; }
+.notebook-menu { gap: 2px; }
+.notebook-menu-button { padding: 6px 9px 6px 22px; font-size: .78rem; }
+.notebook-menu-button::before { left: 9px; }
+.julitza-sheet { padding-top: 6px; gap: 8px; }
+.julitza-row { padding: 5px 9px; }
+.julitza-notes-block { gap: 4px; }
+.julitza-textarea { min-height: 52px; }
+.private-unlock { padding: 10px 0; gap: 8px; }
+.notebook-controls { margin-top: 8px; }
 
 /* Sidebar */
 .sidebar {
