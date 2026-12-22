@@ -62,9 +62,24 @@ export default function CarruselPrendas({ prendas, indice, onCambio, pausaExtern
             <img
               key={actual.id}
               src={actual.imagen}
-              alt={actual.prenda}
+              alt={actual.prenda || "Prenda"}
               className="product-image fade-in"
-              referrerPolicy="no-referrer"
+              loading="eager"
+              onError={(e) => {
+                const img = e.currentTarget;
+                const src = img.getAttribute("src") || "";
+                if (!img.dataset.retry && src.startsWith("/")) {
+                  img.dataset.retry = "1";
+                  img.src = src.replace(/^\//, "");
+                  return;
+                }
+                if (!img.dataset.retry2 && src.includes("/prendas/")) {
+                  img.dataset.retry2 = "1";
+                  img.src = src.slice(src.indexOf("/prendas/"));
+                  return;
+                }
+                img.style.display = "none";
+              }}
             />
           ) : (
             <div key={actual.id} className="product-image-vacio" aria-hidden="true" />

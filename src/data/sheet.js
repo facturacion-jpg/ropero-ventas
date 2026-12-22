@@ -16,7 +16,10 @@ function rutaPublica(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
   if (!ruta.startsWith("/")) return ruta;
   const base = BASE.replace(/\/$/, "");
-  if (base && ruta.startsWith(`${base}/`)) return ruta;
+  // En local (base "/") usamos ruta relativa para que tambi?n funcione si se
+  // abre dist/ desde una subcarpeta de XAMPP (ej. /ropero_ventas/dist/).
+  if (!base) return `.${ruta}`;
+  if (ruta.startsWith(`${base}/`)) return ruta;
   return `${base}${ruta}`;
 }
 
@@ -232,7 +235,9 @@ const HOJAS_INICIALES =
 export const HAY_COPIA_LOCAL = INICIALES.length > 0;
 
 export function prendasLocales() {
-  return INICIALES.map((p) => ({ ...p, nota: Array.isArray(p.nota) ? [...p.nota] : [] }));
+  // Normaliza tambi?n la copia cacheada para que las rutas de imagen siempre
+  // coincidan con la base actual (local o GitHub Pages).
+  return INICIALES.map((p) => normalizarPrenda({ ...p, nota: Array.isArray(p.nota) ? [...p.nota] : [] }));
 }
 
 export function hojasLocales() {

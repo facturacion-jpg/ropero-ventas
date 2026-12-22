@@ -1,5 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Play, Search, X } from "lucide-react";
+import imagenesExcel from "../data/imagenes_excel.json";
+
+const BASE = import.meta.env.BASE_URL || "/";
+function rutaPublica(ruta) {
+  if (!ruta || typeof ruta !== "string") return "";
+  if (!ruta.startsWith("/")) return ruta;
+  const base = BASE.replace(/\/$/, "");
+  if (base && ruta.startsWith(`${base}/`)) return ruta;
+  return `${base}${ruta}`;
+}
+function resolverImagen(prenda) {
+  const directa = String(prenda?.imagen || "").trim();
+  if (directa) return directa;
+  const ref = String(prenda?.referencia ?? "").trim();
+  const porRef = ref && imagenesExcel ? imagenesExcel[ref] : "";
+  return porRef ? rutaPublica(porRef) : "";
+}
 
 const HOJAS_EXCEL = [
   "PROYECCION ABRIL 2",
@@ -138,6 +155,7 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
           <div className="ropero-grid">
             {itemsHoja.map((p, i) => {
               const esActual = seleccionada && (seleccionada.id || seleccionada.referencia) === (p.id || p.referencia);
+              const srcImagen = resolverImagen(p);
               return (
                 <button
                   type="button"
@@ -154,7 +172,39 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
                     </span>
                   </div>
                   <div className="ropero-cell-imgwrap">
-                    {p.imagen && <img src={p.imagen} alt={p.prenda} className="ropero-cell-img" referrerPolicy="no-referrer" loading="lazy" />}
+                    {srcImagen ? (
+                      <img
+                        src={srcImagen}
+                        alt={p.prenda || "Prenda"}
+                        className="ropero-cell-img"
+                        loading="lazy"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          const src = img.getAttribute("src") || "";
+                          // Reintento para cuando se abre el dist dentro de una subcarpeta (ej. XAMPP).
+                          if (!img.dataset.retry && src.startsWith("/")) {
+                            img.dataset.retry = "1";
+                            img.src = src.replace(/^\//, "");
+                            return;
+                          }
+                          if (!img.dataset.retry2 && src.includes("/prendas/")) {
+                            img.dataset.retry2 = "1";
+                            img.src = src.slice(src.indexOf("/prendas/"));
+                            return;
+                          }
+                          img.style.display = "none";
+                          const wrap = img.closest(".ropero-cell-imgwrap");
+                          if (wrap && !wrap.querySelector(".ropero-cell-noimg")) {
+                            const ph = document.createElement("div");
+                            ph.className = "ropero-cell-noimg";
+                            ph.textContent = "Sin imagen";
+                            wrap.appendChild(ph);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <div className="ropero-cell-noimg" aria-hidden="true">Sin imagen</div>
+                    )}
                     <span className="ropero-cell-play"><Play size={16} fill="currentColor" /></span>
                   </div>
                   <div className="ropero-cell-body">
