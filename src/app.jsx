@@ -32,7 +32,7 @@ export default function App() {
   const [cargando, setCargando] = useState(false);
   const [origen, setOrigen] = useState(HAY_COPIA_LOCAL ? "excel-local" : "local");
   const [errorCarga, setErrorCarga] = useState("");
-  const { mapa: imagenesLive, revision: revisionImagenes } = useSyncExternalStore(
+  const { mapa: imagenesLive } = useSyncExternalStore(
     suscribirImagenes,
     getEstadoImagenes
   );
@@ -236,7 +236,7 @@ export default function App() {
         .toLowerCase()
         .includes(q)
     );
-  }, [busqueda, prendas]);
+  }, [busqueda, prendasVisibles]);
 
   const pausaRopero = pausaHasta > Date.now();
   const indiceSeguro = filtradas.length === 0 ? 0 : Math.min(indice, filtradas.length - 1);
@@ -245,7 +245,7 @@ export default function App() {
   useEffect(() => {
     const gid = actual?._gid;
     if (gid) asegurarImagenesHoja(gid);
-  }, [actual?._gid, revisionImagenes]);
+  }, [actual?._gid]);
 
   const cambiarIndice = (valor) => {
     setIndice((prev) => {

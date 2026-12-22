@@ -17,6 +17,7 @@ let estado = { mapa: {}, revision: 0 };
 const oyentes = new Set();
 const enVuelo = new Map(); // gid -> Promise<Map<ref,url>>
 const porGid = new Map(); // gid -> Map<ref,url>
+const hechas = new Set(); // gids ya leídos en esta carga del catálogo
 const urlsViejas = [];
 
 function notificar() {
@@ -25,6 +26,14 @@ function notificar() {
 
 function fusionar(entradas) {
   if (!entradas || !Object.keys(entradas).length) return;
+  for (const [ref, url] of Object.entries(entradas)) {
+    const previa = estado.mapa[ref];
+    if (previa && previa !== url) urlsViejas.push(previa);
+  }
+  while (urlsViejas.length > 150) {
+    const vieja = urlsViejas.shift();
+    try { URL.revokeObjectURL(vieja); } catch { /* ignorar */ }
+  }
   const mapa = { ...estado.mapa, ...entradas };
   estado = { mapa, revision: estado.revision + 1 };
   notificar();
@@ -39,18 +48,11 @@ export function getEstadoImagenes() {
   return estado;
 }
 
-// Se llama al recargar el Excel: invalida la lectura en memoria para que la
-// próxima vez se baje una versión fresca, sin borrar las fotos ya visibles.
+// Se llama al recargar el Excel: permite volver a leer las pestañas, pero
+// conserva las fotos ya visibles hasta que lleguen las nuevas (sin parpadeos).
 export function invalidarImagenes() {
   enVuelo.clear();
-  porGid.clear();
-  urlsViejas.push(...Object.values(estado.mapa));
-  while (urlsViejas.length > 120) {
-    const vieja = urlsViejas.shift();
-    try { URL.revokeObjectURL(vieja); } catch { /* ignorar */ }
-  }
-  estado = { mapa: {}, revision: estado.revision + 1 };
-  notificar();
+  hechas.clear();
 }
 
 // Acepta el mapa que devuelve Apps Script ({ ref: { url, alt } o string }).
@@ -284,11 +286,13 @@ async function extraerDeXlsx(buf) {
   return salida;
 }
 
-// Descarga y lee las fotos de una pestaña (gid). Idempotente: mientras una
-// lectura esté en curso no lanza otra. Devuelve { [referencia]: objectURL }.
+// Descarga y lee las fotos de una pestaña (gid). Idempotente: una pestaña se
+// lee una sola vez por carga del catálogo y nunca hay dos lecturas a la vez.
+// Devuelve { [referencia]: objectURL }.
 export async function asegurarImagenesHoja(gid) {
   const clave = String(gid ?? "").trim();
   if (!clave) return {};
+  if (hechas.has(clave)) return porGid.get(clave) || {};
   if (enVuelo.has(clave)) return enVuelo.get(clave);
 
   const promesa = (async () => {
@@ -298,9 +302,11 @@ export async function asegurarImagenesHoja(gid) {
       const buf = await res.arrayBuffer();
       const imagenes = await extraerDeXlsx(buf);
       porGid.set(clave, imagenes);
+      hechas.add(clave);
       fusionar(imagenes);
       return imagenes;
     } catch {
+      // Si falla, queda sin marcar para poder reintentar en la próxima apertura.
       return porGid.get(clave) || {};
     } finally {
       enVuelo.delete(clave);

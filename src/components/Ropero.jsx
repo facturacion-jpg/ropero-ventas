@@ -74,22 +74,28 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
   const [hojaActiva, setHojaActiva] = useState(listaHojas[0]);
   const [verHojas, setVerHojas] = useState(true);
   const [filtroHoja, setFiltroHoja] = useState("");
-  const { mapa: imagenesLive, revision: revisionImagenes } = useSyncExternalStore(
+  const { mapa: imagenesLive } = useSyncExternalStore(
     suscribirImagenes,
     getEstadoImagenes
   );
 
+  // Solo al abrir el Ropero: reinicia la vista y el filtro. No depende de los
+  // datos para no borrar lo que el usuario escribe mientras llegan las fotos.
   useEffect(() => {
     if (abierto) {
-      const primeraConDatos = grupos.find((g) => g.items.length)?.hoja || listaHojas[0] || "";
-      setHojaActiva((prev) =>
-        listaHojas.includes(prev) && grupos.find((g) => g.hoja === prev)?.items.length
-          ? prev
-          : primeraConDatos
-      );
       setVerHojas(true);
       setFiltroHoja("");
     }
+  }, [abierto]);
+
+  // Mantiene una plantilla válida seleccionada cuando llegan datos nuevos,
+  // sin tocar el texto del buscador.
+  useEffect(() => {
+    if (!abierto) return;
+    setHojaActiva((prev) => {
+      if (listaHojas.includes(prev) && grupos.find((g) => g.hoja === prev)?.items.length) return prev;
+      return grupos.find((g) => g.items.length)?.hoja || listaHojas[0] || "";
+    });
   }, [abierto, grupos, listaHojas]);
 
   useEffect(() => {
@@ -111,7 +117,7 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
   // Lee del Excel las fotos de la plantilla abierta (sin temporizador).
   useEffect(() => {
     if (abierto && gidHojaActiva) asegurarImagenesHoja(gidHojaActiva);
-  }, [abierto, gidHojaActiva, revisionImagenes]);
+  }, [abierto, gidHojaActiva]);
   const qHoja = filtroHoja.trim().toLowerCase();
   const gruposVisibles = useMemo(() => {
     if (!qHoja) return grupos;
