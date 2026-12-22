@@ -28,6 +28,7 @@ export default function App() {
   const [origen, setOrigen] = useState(HAY_COPIA_LOCAL ? "excel-local" : "local");
   const [errorCarga, setErrorCarga] = useState("");
   const cuadernoAbiertoRef = useRef(cuadernoAbierto);
+  const cargaEnCursoRef = useRef(false);
   const [tema, setTema] = useState(() => {
     try {
       const guardado = localStorage.getItem("ropero-tema");
@@ -78,61 +79,134 @@ export default function App() {
 
   useEffect(() => {
     let vivo = true;
-    const cargar = async (silencioso = false, mostrarCargando = !silencioso) => {
+
+    const cargar = async ({ silencioso = false, mostrarCargando = !silencioso } = {}) => {
+      // Evita lecturas simult?neas (focus + visibilitychange + reconexi?n).
+      if (cargaEnCursoRef.current) return;
+      // No interrumpimos al usuario mientras escribe en un cuaderno.
+      if (cuadernoAbiertoRef.current && silencioso) return;
+
+      cargaEnCursoRef.current = true;
       try {
         if (mostrarCargando) setCargando(true);
         const { items, errors, origen: origenDatos, hojas: hojasDatos } = await cargarPrendasDesdeSheet();
         if (!vivo) return;
-        if (hojasDatos?.length) setHojas(hojasDatos);
-        if (items.length) {
+
+        if (Array.isArray(hojasDatos) && hojasDatos.length) setHojas(hojasDatos);
+
+        if (Array.isArray(items) && items.length) {
           setPrendas((prev) => {
-            if (!silencioso) return items;
-            const notasPrevias = new Map(prev.map((p) => [String(p.id || p.referencia), p.nota]));
-            return items.map((it) => {
+            // Conserva notas editadas en memoria y evita reinicios visuales.
+            const notasPrevias = new Map(
+              (prev || []).map((p) => [String(p.id || p.referencia), p.nota])
+            );
+            const siguiente = items.map((it) => {
               const key = String(it.id || it.referencia);
-              return notasPrevias.has(key) ? { ...it, nota: notasPrevias.get(key) } : it;
+              const notaPrevia = notasPrevias.get(key);
+              if (Array.isArray(notaPrevia) && notaPrevia.length) {
+                return { ...it, nota: notaPrevia };
+              }
+              return it;
             });
+
+            // Si no cambi? nada relevante, no forzamos un re-render.
+            const mismoContenido =
+              prev.length === siguiente.length &&
+              prev.every((p, i) => {
+                const n = siguiente[i];
+                return (
+                  String(p.id || p.referencia) === String(n.id || n.referencia) &&
+                  String(p.referencia || "") === String(n.referencia || "") &&
+                  String(p.refInterna || "") === String(n.refInterna || "") &&
+                  String(p.prenda || "") === String(n.prenda || "") &&
+                  String(p.color || "") === String(n.color || "") &&
+                  String(p.tallas || "") === String(n.tallas || "") &&
+                  String(p.inventario || "") === String(n.inventario || "") &&
+                  String(p.imagen || "") === String(n.imagen || "") &&
+                  String(p.hoja || "") === String(n.hoja || "")
+                );
+              });
+            return mismoContenido ? prev : siguiente;
           });
+
           setOrigen(origenDatos || "local");
-          if (!silencioso) {
-            setIndice(0);
-            if (errors.length) setErrorCarga(errors[0]);
-            else setErrorCarga("");
-          } else {
-            setErrorCarga("");
-          }
-        } else if (errors.length && !silencioso) {
+          // No reiniciamos el ?ndice en recargas autom?ticas para no "saltar" la prenda.
+          if (!silencioso) setIndice(0);
+          setErrorCarga(silencioso ? "" : (errors?.[0] || ""));
+        } else if (!silencioso && errors?.length) {
           setErrorCarga(errors[0]);
         }
       } catch (e) {
         if (vivo && !silencioso) setErrorCarga(String(e.message || e));
       } finally {
+        cargaEnCursoRef.current = false;
         if (vivo && mostrarCargando) setCargando(false);
       }
     };
 
-    // La copia local ya está en pantalla: la actualización con Google Sheets
-    // se hace en segundo plano para no hacer esperar al usuario.
-    cargar(false, !HAY_COPIA_LOCAL);
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !cuadernoAbiertoRef.current) {
-        cargar(true);
-      }
-    }, 45000);
+    // Carga inicial: muestra copia local al instante y confirma con el Excel.
+    cargar({ silencioso: false, mostrarCargando: !HAY_COPIA_LOCAL });
+
+    // Sin temporizador: se actualiza autom?ticamente al volver a la pesta?a/app
+    // o cuando vuelve la conexi?n. Esto evita recargas constantes y parpadeos.
     const alVolver = () => {
-      if (document.visibilityState === "visible" && !cuadernoAbiertoRef.current) {
-        cargar(true);
+      if (document.visibilityState === "visible") {
+        cargar({ silencioso: true, mostrarCargando: false });
       }
     };
+    const alReconectar = () => cargar({ silencioso: true, mostrarCargando: false });
+
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("focus", alVolver);
+    window.addEventListener("online", alReconectar);
+
     return () => {
       vivo = false;
-      window.clearInterval(id);
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("focus", alVolver);
+      window.removeEventListener("online", alReconectar);
     };
   }, []);
+
+  // Cuando se cierra el cuaderno, aplicamos la ?ltima versi?n del Excel.
+  useEffect(() => {
+    if (cuadernoAbierto) return;
+    if (!HAY_COPIA_LOCAL) return;
+    let cancelado = false;
+    const recargar = async () => {
+      if (cancelado || cargaEnCursoRef.current) return;
+      cargaEnCursoRef.current = true;
+      try {
+        const { items, origen: origenDatos, hojas: hojasDatos } = await cargarPrendasDesdeSheet();
+        if (cancelado) return;
+        if (Array.isArray(hojasDatos) && hojasDatos.length) setHojas(hojasDatos);
+        if (Array.isArray(items) && items.length) {
+          setPrendas((prev) => {
+            const notasPrevias = new Map((prev || []).map((p) => [String(p.id || p.referencia), p.nota]));
+            const siguiente = items.map((it) => {
+              const key = String(it.id || it.referencia);
+              const notaPrevia = notasPrevias.get(key);
+              return Array.isArray(notaPrevia) && notaPrevia.length ? { ...it, nota: notaPrevia } : it;
+            });
+            const mismo =
+              prev.length === siguiente.length &&
+              prev.every((p, i) => String(p.id || p.referencia) === String(siguiente[i].id || siguiente[i].referencia) && String(p.imagen || "") === String(siguiente[i].imagen || "") && String(p.prenda || "") === String(siguiente[i].prenda || ""));
+            return mismo ? prev : siguiente;
+          });
+          setOrigen(origenDatos || "local");
+          setErrorCarga("");
+        }
+      } catch {
+        // silencioso: no interrumpir al usuario al cerrar el cuaderno
+      } finally {
+        cargaEnCursoRef.current = false;
+      }
+    };
+    recargar();
+    return () => {
+      cancelado = true;
+    };
+  }, [cuadernoAbierto]);
 
   const filtradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();

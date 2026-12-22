@@ -93,31 +93,9 @@ function doPost(e) {
       return json({ ok: true });
     }
 
-    // Lectura del libro para el catálogo (no necesita PIN).
+    // Lectura del libro para el cat?logo (no necesita PIN).
+    // Sin cach?/temporizador: siempre lee la versi?n actual del Excel.
     if (action === "prendas") {
-      // Caché opcional: evita volver a leer las 33 hojas en cada consulta.
-      // Si algo falla, se sigue leyendo el libro con normalidad.
-      var cache = null;
-      try {
-        cache = CacheService.getScriptCache();
-      } catch (ignorado) {
-        cache = null;
-      }
-      var claveCache = "prendas_v1";
-      if (cache) {
-        try {
-          var guardado = cache.get(claveCache);
-          if (guardado) {
-            var descomprimido = Utilities.ungzip(
-              Utilities.newBlob(Utilities.base64Decode(guardado))
-            );
-            return json(JSON.parse(descomprimido.getDataAsString()));
-          }
-        } catch (ignorado2) {
-          // Caché dañada o vencida: se vuelve a leer el libro.
-        }
-      }
-
       var ss = getSpreadsheet();
       var hojas = ss.getSheets().map(function (s) {
         var filas = Math.min(s.getLastRow(), 500);
@@ -132,22 +110,7 @@ function doPost(e) {
           valores: valores,
         };
       });
-      var respuesta = { ok: true, hojas: hojas };
-      if (cache) {
-        try {
-          var comprimido = Utilities.gzip(
-            Utilities.newBlob(JSON.stringify(respuesta), "application/json")
-          );
-          cache.put(
-            claveCache,
-            Utilities.base64Encode(comprimido.getBytes()),
-            120
-          );
-        } catch (ignorado3) {
-          // La caché es opcional: si falla, igual devolvemos los datos.
-        }
-      }
-      return json(respuesta);
+      return json({ ok: true, hojas: hojas });
     }
 
     if (action === "unlock") {

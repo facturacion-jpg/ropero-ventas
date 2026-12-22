@@ -178,7 +178,8 @@ function mergeDatos(base, extra) {
       ...previo,
       ...it,
       id: previo.id || it.id,
-      imagen: it.imagen || "",
+      // Conserva la imagen local si el Excel aún no trae una imagen asociada.
+      imagen: it.imagen || previo.imagen || "",
       nota: it.nota?.length ? it.nota : previo.nota,
       hoja: it.hoja || previo.hoja,
     });
@@ -318,19 +319,12 @@ async function cargarPrendasDesdeSheetInterno() {
         const items = mergeDatos(local, app.items).map(normalizarPrenda);
         return { items, errors: [], origen: "apps-script", hojas: app.hojas };
       }
-      errorApi = "Apps Script no devolvió prendas del libro.";
+      errorApi = "Apps Script no devolvi? prendas del libro.";
     } catch (e) {
       errorApi = `Apps Script: ${e.message || e}`;
     }
-
-    // Si el libro es privado, la API key y gviz no pueden leerlo. Para no
-    // llenar la consola de errores de CORS, usamos la copia local.
-    return {
-      items: local,
-      errors: [],
-      origen: local.length ? "excel-local" : "local",
-      hojas: hojasLocales,
-    };
+    // Si Apps Script falla, seguimos con API/gviz como respaldo y, si nada
+    // responde, mostramos la copia local en vez de dejar la pantalla vac?a.
   }
 
   if (API_KEY && Date.now() >= apiBloqueadaHasta) {
