@@ -1,6 +1,7 @@
 import prendasExcel from "./prendas_excel.json";
 import imagenesExcel from "./imagenes_excel.json";
 import { CUADERNOS_URL, SHEET_ID, SHEET_GID, llamarAppsScript } from "./config.js";
+import { aplicarImagenesAppsScript, invalidarImagenes } from "./imagenesSheet.js";
 
 const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY || "";
 const GIDS = SHEET_GID.split(",").map((gid) => gid.trim()).filter(Boolean);
@@ -293,6 +294,8 @@ async function cargarDesdeApi() {
 
 async function cargarDesdeAppsScript() {
   const datos = await llamarAppsScript({ action: "prendas" });
+  const imagenesLive = datos.imagenes || {};
+  if (Object.keys(imagenesLive).length) aplicarImagenesAppsScript(imagenesLive);
   const items = [];
   const hojas = [];
 
@@ -300,7 +303,11 @@ async function cargarDesdeAppsScript() {
     const nombre = String(hoja?.nombre || "");
     const valores = normalizarFilasApi(hoja?.valores, 26);
     if (!valores.length) continue;
-    const encontradas = parseRows(valores, String(hoja?.gid ?? ""), nombre);
+    const encontradas = parseRows(valores, String(hoja?.gid ?? ""), nombre).map((p) => {
+      const info = imagenesLive[String(p.referencia || "").trim()];
+      const urlImg = typeof info === "string" ? info : (info?.url || info?.alt || "");
+      return urlImg && !p.imagen ? { ...p, imagen: urlImg } : p;
+    });
     if (encontradas.length) {
       hojas.push(nombre);
       items.push(...encontradas);
@@ -380,6 +387,7 @@ async function cargarPrendasDesdeSheetInterno() {
 }
 
 export async function cargarPrendasDesdeSheet() {
+  invalidarImagenes();
   const resultado = await cargarPrendasDesdeSheetInterno();
   if (
     resultado &&

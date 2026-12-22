@@ -14,8 +14,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR_IMG = path.join(ROOT, "public", "prendas");
 const MAPA = path.join(ROOT, "src", "data", "imagenes_excel.json");
 const PRENDAS = path.join(ROOT, "src", "data", "prendas_excel.json");
@@ -107,9 +108,9 @@ function leerSharedStrings(zip) {
 
 function leerCeldas(xml, shared) {
   const map = new Map(); // "r,c" -> string
-  for (const m of xml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
-    const attrs = m[1] || m[3] || "";
-    const body = m[2] || "";
+  for (const m of xml.matchAll(/<c\b([^>]*)\/>|<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    const attrs = m[1] || m[2] || "";
+    const body = m[3] || "";
     const rAttr = /r="([^"]+)"/.exec(attrs)?.[1];
     const coords = celdaACoords(rAttr);
     if (!coords) continue;
@@ -169,6 +170,9 @@ function imagenesDelDrawing(zip, rutaDrawing) {
     const from = /<xdr:from>([\s\S]*?)<\/xdr:from>/.exec(body)?.[1] || "";
     const col = Number(/<xdr:col>(\d+)<\/xdr:col>/.exec(from)?.[1] ?? -1);
     const row = Number(/<xdr:row>(\d+)<\/xdr:row>/.exec(from)?.[1] ?? -1);
+    const ext = /<xdr:ext cx="(\d+)" cy="(\d+)"/.exec(body);
+    // Descarta banners/logos anchos de la cabecera (no son fotos de prendas).
+    if (ext && (Number(ext[1]) > 700000 || Number(ext[2]) > 700000)) continue;
     const embed = /r:embed="([^"]+)"/.exec(body)?.[1] || /r:link="([^"]+)"/.exec(body)?.[1];
     if (!embed) continue;
     const media = mapaRels.get(embed);
@@ -186,12 +190,9 @@ function asignarRef(img, bloques) {
   let mejor = null;
   let mejorCosto = Infinity;
   for (const b of candidatos) {
-    // La imagen suele estar dentro del bloque (entre la cabecera y ~22 filas),
-    // o justo encima de la cabecera.
-    let costo;
-    if (img.row >= b.row - 2 && img.row <= b.row + 22) costo = 0;
-    else costo = Math.min(Math.abs(img.row - b.row), Math.abs(img.row - (b.row + 12))) + 1;
-    if (img.col < b.col - 1) costo += 5;
+    // La foto de cada bloque se ancla 2 filas debajo de "DESCRIPCION DE LA PRENDA:".
+    // Se elige el bloque más cercano (los bloques están ~20 filas aparte).
+    const costo = Math.abs(img.row - (b.row + 2)) + (img.col < b.col ? 3 : 0);
     if (costo < mejorCosto) { mejorCosto = costo; mejor = b; }
   }
   return mejor;

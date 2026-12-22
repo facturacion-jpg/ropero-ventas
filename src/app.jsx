@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Header from "./components/header.jsx";
 import CarruselPrendas from "./components/CarruselPrendas.jsx";
 import Referencias from "./components/referencias.jsx";
@@ -12,6 +12,11 @@ import {
   prendasLocales,
   SHEET_URL,
 } from "./data/sheet.js";
+import {
+  asegurarImagenesHoja,
+  getEstadoImagenes,
+  suscribirImagenes,
+} from "./data/imagenesSheet.js";
 
 export default function App() {
   const [busqueda, setBusqueda] = useState("");
@@ -27,6 +32,10 @@ export default function App() {
   const [cargando, setCargando] = useState(false);
   const [origen, setOrigen] = useState(HAY_COPIA_LOCAL ? "excel-local" : "local");
   const [errorCarga, setErrorCarga] = useState("");
+  const { mapa: imagenesLive, revision: revisionImagenes } = useSyncExternalStore(
+    suscribirImagenes,
+    getEstadoImagenes
+  );
   const cuadernoAbiertoRef = useRef(cuadernoAbierto);
   const cargaEnCursoRef = useRef(false);
   const [tema, setTema] = useState(() => {
@@ -208,10 +217,20 @@ export default function App() {
     };
   }, [cuadernoAbierto]);
 
+  // Las fotos leídas del Excel en vivo reemplazan a las guardadas en el proyecto.
+  const prendasVisibles = useMemo(() => {
+    if (!Object.keys(imagenesLive).length) return prendas;
+    return prendas.map((p) => {
+      const ref = String(p.referencia ?? "").trim();
+      const live = ref ? imagenesLive[ref] : "";
+      return live && live !== p.imagen ? { ...p, imagen: live } : p;
+    });
+  }, [prendas, imagenesLive]);
+
   const filtradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    if (!q) return prendas;
-    return prendas.filter((p) =>
+    if (!q) return prendasVisibles;
+    return prendasVisibles.filter((p) =>
       [p.prenda, p.referencia, p.refInterna, p.codigo, p.color, p.material, p.marca, p.evento, p.oc]
         .join(" ")
         .toLowerCase()
@@ -222,6 +241,11 @@ export default function App() {
   const pausaRopero = pausaHasta > Date.now();
   const indiceSeguro = filtradas.length === 0 ? 0 : Math.min(indice, filtradas.length - 1);
   const actual = filtradas[indiceSeguro] || null;
+
+  useEffect(() => {
+    const gid = actual?._gid;
+    if (gid) asegurarImagenesHoja(gid);
+  }, [actual?._gid, revisionImagenes]);
 
   const cambiarIndice = (valor) => {
     setIndice((prev) => {
@@ -293,7 +317,7 @@ export default function App() {
       <Ropero
         abierto={roperoAbierto}
         onCerrar={() => setRoperoAbierto(false)}
-        prendas={prendas}
+        prendas={prendasVisibles}
         hojas={hojas}
         seleccionada={actual}
         onSeleccionar={seleccionarPrendaDelRopero}

@@ -7,7 +7,7 @@
 //      - Quién tiene acceso: Cualquier persona
 // 4. Copia la URL que termina en /exec y pégala aquí abajo.
 window.ROPERO_CONFIG = {
-  cuadernosUrl: "",
+  cuadernosUrl: "https://script.google.com/macros/s/AKfycbzrN6-UdZW5BtC0Sd8VlmAikmbZfq4fK5WjZHiotBQxtKdyeem7MkRvLUnr2mgYUsWh/exec",
   // Si algún día cambias de libro, puedes ponerlo aquí:
   sheetId: "11_xET5Bs31VnfH6ANKCVfcaWthA2Wpg0k8VjwZff8gs",
   sheetGid: "10555521",

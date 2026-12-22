@@ -1,5 +1,16 @@
 import { useEffect } from "react";
 import { ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
+import imagenesExcel from "../data/imagenes_excel.json";
+
+const BASE = import.meta.env.BASE_URL || "/";
+function rutaPublica(ruta) {
+  if (!ruta || typeof ruta !== "string") return "";
+  if (!ruta.startsWith("/")) return ruta;
+  const base = BASE.replace(/\/$/, "");
+  if (!base) return `.${ruta}`;
+  if (ruta.startsWith(`${base}/`)) return ruta;
+  return `${base}${ruta}`;
+}
 
 export default function CarruselPrendas({ prendas, indice, onCambio, pausaExterna = false, etiquetaPausa = "" }) {
   const total = prendas.length;
@@ -68,6 +79,15 @@ export default function CarruselPrendas({ prendas, indice, onCambio, pausaExtern
               onError={(e) => {
                 const img = e.currentTarget;
                 const src = img.getAttribute("src") || "";
+                if (!img.dataset.retryLive && src.startsWith("blob:")) {
+                  img.dataset.retryLive = "1";
+                  const ref = String(actual.referencia ?? "").trim();
+                  const local = rutaPublica(ref ? (imagenesExcel[ref] || "") : "");
+                  if (local && local !== src) {
+                    img.src = local;
+                    return;
+                  }
+                }
                 if (!img.dataset.retry && src.startsWith("/")) {
                   img.dataset.retry = "1";
                   img.src = src.replace(/^\//, "");

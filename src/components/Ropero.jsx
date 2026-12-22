@@ -1,18 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Play, Search, X } from "lucide-react";
 import imagenesExcel from "../data/imagenes_excel.json";
+import {
+  asegurarImagenesHoja,
+  getEstadoImagenes,
+  suscribirImagenes,
+} from "../data/imagenesSheet.js";
 
 const BASE = import.meta.env.BASE_URL || "/";
 function rutaPublica(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
   if (!ruta.startsWith("/")) return ruta;
   const base = BASE.replace(/\/$/, "");
-  if (base && ruta.startsWith(`${base}/`)) return ruta;
+  if (!base) return `.${ruta}`;
+  if (ruta.startsWith(`${base}/`)) return ruta;
   return `${base}${ruta}`;
 }
-function resolverImagen(prenda) {
+function resolverImagenLocal(prenda) {
   const directa = String(prenda?.imagen || "").trim();
-  if (directa) return directa;
+  if (directa) return rutaPublica(directa);
   const ref = String(prenda?.referencia ?? "").trim();
   const porRef = ref && imagenesExcel ? imagenesExcel[ref] : "";
   return porRef ? rutaPublica(porRef) : "";
@@ -68,6 +74,10 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
   const [hojaActiva, setHojaActiva] = useState(listaHojas[0]);
   const [verHojas, setVerHojas] = useState(true);
   const [filtroHoja, setFiltroHoja] = useState("");
+  const { mapa: imagenesLive, revision: revisionImagenes } = useSyncExternalStore(
+    suscribirImagenes,
+    getEstadoImagenes
+  );
 
   useEffect(() => {
     if (abierto) {
@@ -96,6 +106,12 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
   }, [abierto]);
 
   const itemsHoja = useMemo(() => grupos.find((g) => g.hoja === hojaActiva)?.items || [], [grupos, hojaActiva]);
+  const gidHojaActiva = itemsHoja.find((p) => p._gid)?._gid || "";
+
+  // Lee del Excel las fotos de la plantilla abierta (sin temporizador).
+  useEffect(() => {
+    if (abierto && gidHojaActiva) asegurarImagenesHoja(gidHojaActiva);
+  }, [abierto, gidHojaActiva, revisionImagenes]);
   const qHoja = filtroHoja.trim().toLowerCase();
   const gruposVisibles = useMemo(() => {
     if (!qHoja) return grupos;
@@ -155,7 +171,8 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
           <div className="ropero-grid">
             {itemsHoja.map((p, i) => {
               const esActual = seleccionada && (seleccionada.id || seleccionada.referencia) === (p.id || p.referencia);
-              const srcImagen = resolverImagen(p);
+              const ref = String(p.referencia ?? "").trim();
+              const srcImagen = (ref && imagenesLive[ref]) || resolverImagenLocal(p);
               return (
                 <button
                   type="button"
@@ -181,6 +198,15 @@ export default function Ropero({ abierto, onCerrar, prendas, hojas, seleccionada
                         onError={(e) => {
                           const img = e.currentTarget;
                           const src = img.getAttribute("src") || "";
+                          // Si falla la foto leída en vivo del Excel, usa la guardada en el proyecto.
+                          if (!img.dataset.retryLive && src.startsWith("blob:")) {
+                            img.dataset.retryLive = "1";
+                            const local = resolverImagenLocal(p);
+                            if (local && local !== src) {
+                              img.src = local;
+                              return;
+                            }
+                          }
                           // Reintento para cuando se abre el dist dentro de una subcarpeta (ej. XAMPP).
                           if (!img.dataset.retry && src.startsWith("/")) {
                             img.dataset.retry = "1";
