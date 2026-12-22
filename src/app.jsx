@@ -262,7 +262,6 @@ export default function App() {
       (p) => (p.id || p.referencia) === (prenda.id || prenda.referencia)
     );
     if (indiceEncontrado >= 0) setIndice(indiceEncontrado);
-    if (busqueda) setBusqueda("");
     setRoperoAbierto(false);
     setSegundosPausa(30);
     setPausaHasta(Date.now() + 30000);
